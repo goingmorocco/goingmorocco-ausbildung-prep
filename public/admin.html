@@ -233,6 +233,11 @@
                             :class="activeTab === 'blog' ? 'bg-flag-black text-white' : 'bg-white text-flag-ink/60 border border-black/10 hover:border-flag-red/40'">
                         <i class="fas fa-book-open-reader me-1"></i> المدونة
                     </button>
+                    <button @click="activeTab = 'games'; gLoad()"
+                            class="px-5 py-2.5 rounded-full text-sm font-medium whitespace-nowrap transition-colors"
+                            :class="activeTab === 'games' ? 'bg-flag-black text-white' : 'bg-white text-flag-ink/60 border border-black/10 hover:border-flag-red/40'">
+                        <i class="fas fa-gamepad me-1"></i> الألعاب
+                    </button>
                     <button @click="activeTab = 'support'; loadThreads()"
                             class="px-5 py-2.5 rounded-full text-sm font-medium whitespace-nowrap transition-colors relative"
                             :class="activeTab === 'support' ? 'bg-flag-black text-white' : 'bg-white text-flag-ink/60 border border-black/10 hover:border-flag-red/40'">
@@ -1245,6 +1250,104 @@
                 </div>
             </div>
 
+            <!-- ===== Games tab ===== -->
+            <div x-show="activeTab === 'games'" x-cloak class="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 pb-8">
+                <div class="flex gap-2 mb-4">
+                    <button @click="g.sub='embeds'" class="px-4 py-2 rounded-full text-sm" :class="g.sub==='embeds' ? 'bg-flag-black text-white' : 'bg-white border border-black/10'">ألعاب خارجية</button>
+                    <button @click="g.sub='words'" class="px-4 py-2 rounded-full text-sm" :class="g.sub==='words' ? 'bg-flag-black text-white' : 'bg-white border border-black/10'">الكلمات</button>
+                    <button @click="g.sub='sentences'" class="px-4 py-2 rounded-full text-sm" :class="g.sub==='sentences' ? 'bg-flag-black text-white' : 'bg-white border border-black/10'">الجمل</button>
+                </div>
+                <div x-show="g.err" class="de-card rounded-xl p-4 text-sm text-red-700 mb-4" x-text="g.err"></div>
+
+                <!-- embeds -->
+                <div x-show="g.sub==='embeds'" class="grid lg:grid-cols-5 gap-6">
+                    <form @submit.prevent="gAddEmbed()" class="lg:col-span-2 de-card rounded-2xl p-5 space-y-3 h-fit">
+                        <h3 class="font-semibold">إضافة لعبة خارجية</h3>
+                        <p class="text-xs text-flag-ink/50">الصق رابط التضمين (https) من Wordwall أو Quizlet أو غيرهما. لا تُحتسب في النقاط.</p>
+                        <input x-model="g.embed.title" required placeholder="العنوان" class="w-full px-3 py-2 border border-black/15 rounded-lg text-sm">
+                        <input x-model="g.embed.url" required type="url" pattern="https://.*" placeholder="https://..." dir="ltr" class="w-full px-3 py-2 border border-black/15 rounded-lg text-sm">
+                        <input x-model="g.embed.description" placeholder="وصف قصير (اختياري)" class="w-full px-3 py-2 border border-black/15 rounded-lg text-sm">
+                        <select x-model="g.embed.track" class="w-full px-3 py-2 border border-black/15 rounded-lg text-sm">
+                            <option value="">كل اللغات</option><option value="de">الألمانية</option><option value="en">الإنجليزية</option><option value="fr">الفرنسية</option><option value="es">الإسبانية</option>
+                        </select>
+                        <button class="de-btn de-btn-primary w-full text-sm py-2.5">إضافة</button>
+                    </form>
+                    <div class="lg:col-span-3 space-y-3">
+                        <template x-for="e in g.embeds" :key="e.id">
+                            <div class="de-card rounded-xl p-4 flex items-center gap-3" :class="!e.is_active && 'opacity-50'">
+                                <div class="flex-1 min-w-0">
+                                    <div class="font-semibold text-sm" x-text="e.title"></div>
+                                    <div class="text-xs text-flag-ink/50 truncate" dir="ltr" x-text="e.url"></div>
+                                    <div class="text-[11px] text-flag-ink/40" x-text="e.track ? e.track.toUpperCase() : 'كل اللغات'"></div>
+                                </div>
+                                <button @click="gToggle('game_embeds', e)" class="text-xs px-3 py-1 rounded-full border border-black/15" x-text="e.is_active ? 'إخفاء' : 'إظهار'"></button>
+                                <button @click="gDelete('game_embeds', e, 'embeds')" class="text-red-600"><i class="fas fa-trash"></i></button>
+                            </div>
+                        </template>
+                        <div x-show="g.embeds.length===0" class="de-card rounded-xl p-8 text-center text-sm text-flag-ink/40">لا توجد ألعاب خارجية بعد</div>
+                    </div>
+                </div>
+
+                <!-- words -->
+                <div x-show="g.sub==='words'" class="space-y-5">
+                    <div class="de-card rounded-2xl p-5 space-y-3">
+                        <h3 class="font-semibold">إضافة كلمات (لصق جماعي)</h3>
+                        <p class="text-xs text-flag-ink/50 leading-relaxed">سطر لكل كلمة، الحقول مفصولة بـ <code dir="ltr">;</code> بهذا الترتيب:<br>
+                            <code dir="ltr">word;article;kind;English;Français;العربية</code><br>
+                            الأداة (der/die/das) للأسماء الألمانية فقط وإلا اتركها فارغة. النوع: noun / verb / adjective / other. مثال: <code dir="ltr">Tisch;der;noun;table;table;طاولة</code></p>
+                        <div class="flex gap-2">
+                            <select x-model="g.wTrack" class="px-3 py-2 border border-black/15 rounded-lg text-sm"><option value="de">الألمانية</option><option value="en">الإنجليزية</option><option value="fr">الفرنسية</option><option value="es">الإسبانية</option></select>
+                            <select x-model="g.wLevel" class="px-3 py-2 border border-black/15 rounded-lg text-sm font-mono"><template x-for="l in ['A1','A2','B1','B2','C1']"><option :value="l" x-text="l"></option></template></select>
+                        </div>
+                        <textarea x-model="g.wText" rows="6" dir="ltr" class="w-full px-3 py-2 border border-black/15 rounded-lg text-sm font-mono" placeholder="Tisch;der;noun;table;table;طاولة"></textarea>
+                        <button @click="gAddWords()" class="de-btn de-btn-primary text-sm px-6 py-2.5">إضافة الكلمات</button>
+                    </div>
+                    <div class="de-card rounded-2xl p-5">
+                        <div class="flex items-center justify-between mb-3 gap-2">
+                            <h3 class="font-semibold">عدد الكلمات</h3>
+                            <input x-model="g.wFilter" placeholder="بحث..." dir="ltr" class="px-3 py-1.5 border border-black/15 rounded-lg text-sm w-40">
+                        </div>
+                        <div class="flex flex-wrap gap-2 mb-4 text-xs font-mono">
+                            <template x-for="c in g.counts" :key="c.k"><span class="px-2.5 py-1 rounded-full bg-flag-blue/10" x-text="c.k + ': ' + c.n"></span></template>
+                        </div>
+                        <div class="max-h-80 overflow-y-auto divide-y divide-black/5">
+                            <template x-for="w in g.words.filter(w => !g.wFilter || (w.word + ' ' + (w.gloss_en||'')).toLowerCase().includes(g.wFilter.toLowerCase())).slice(0,200)" :key="w.id">
+                                <div class="flex items-center gap-3 py-1.5 text-sm" :class="!w.is_active && 'opacity-40'">
+                                    <span class="font-mono text-xs w-14 text-flag-ink/50" x-text="w.track + ' ' + w.level"></span>
+                                    <span class="flex-1" dir="ltr"><b x-text="(w.article ? w.article + ' ' : '') + w.word"></b> <span class="text-flag-ink/50" x-text="w.gloss_en"></span></span>
+                                    <button @click="gToggle('game_words', w)" class="text-xs text-flag-ink/50" x-text="w.is_active ? 'إخفاء' : 'إظهار'"></button>
+                                    <button @click="gDelete('game_words', w, 'words')" class="text-red-600 text-xs"><i class="fas fa-trash"></i></button>
+                                </div>
+                            </template>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- sentences -->
+                <div x-show="g.sub==='sentences'" class="space-y-5">
+                    <div class="de-card rounded-2xl p-5 space-y-3">
+                        <h3 class="font-semibold">إضافة جمل (لصق جماعي)</h3>
+                        <p class="text-xs text-flag-ink/50 leading-relaxed">سطر لكل جملة: <code dir="ltr">sentence;English hint;Français;العربية</code>. الكلمات تُفصل بمسافة والترتيب المكتوب هو الصحيح (علامات الترقيم تلتصق بالكلمة). مثال: <code dir="ltr">Ich wohne in Marokko;I live in Morocco;J'habite au Maroc;أسكن في المغرب</code></p>
+                        <div class="flex gap-2">
+                            <select x-model="g.sTrack" class="px-3 py-2 border border-black/15 rounded-lg text-sm"><option value="de">الألمانية</option><option value="en">الإنجليزية</option><option value="fr">الفرنسية</option><option value="es">الإسبانية</option></select>
+                            <select x-model="g.sLevel" class="px-3 py-2 border border-black/15 rounded-lg text-sm font-mono"><template x-for="l in ['A1','A2','B1','B2','C1']"><option :value="l" x-text="l"></option></template></select>
+                        </div>
+                        <textarea x-model="g.sText" rows="5" dir="ltr" class="w-full px-3 py-2 border border-black/15 rounded-lg text-sm font-mono"></textarea>
+                        <button @click="gAddSentences()" class="de-btn de-btn-primary text-sm px-6 py-2.5">إضافة الجمل</button>
+                    </div>
+                    <div class="de-card rounded-2xl p-5 max-h-96 overflow-y-auto divide-y divide-black/5">
+                        <template x-for="s in g.sentences" :key="s.id">
+                            <div class="flex items-center gap-3 py-1.5 text-sm" :class="!s.is_active && 'opacity-40'">
+                                <span class="font-mono text-xs w-14 text-flag-ink/50" x-text="s.track + ' ' + s.level"></span>
+                                <span class="flex-1" dir="ltr" x-text="s.words.join(' ')"></span>
+                                <button @click="gToggle('game_sentences', s)" class="text-xs text-flag-ink/50" x-text="s.is_active ? 'إخفاء' : 'إظهار'"></button>
+                                <button @click="gDelete('game_sentences', s, 'sentences')" class="text-red-600 text-xs"><i class="fas fa-trash"></i></button>
+                            </div>
+                        </template>
+                    </div>
+                </div>
+            </div>
+
             <!-- ===== Support tab ===== -->
             <div x-show="activeTab === 'support'" x-cloak class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pb-8">
                 <div class="de-card rounded-2xl overflow-hidden grid md:grid-cols-5" style="height: 640px;">
@@ -1448,6 +1551,70 @@
     <script>
         function adminApp() {
             return {
+                g: { sub: 'embeds', err: '', embeds: [], words: [], sentences: [], counts: [], wFilter: '',
+                     embed: { title: '', url: '', description: '', track: '' },
+                     wTrack: 'de', wLevel: 'A1', wText: '', sTrack: 'de', sLevel: 'A1', sText: '' },
+                gErr(e) { const m = String((e && e.message) || e || ''); return /does not exist|schema cache/i.test(m) ? 'جداول الألعاب غير مثبّتة بعد — شغّل ملفي migration الخاصين بالألعاب في Supabase.' : m; },
+                async gLoad() {
+                    this.g.err = '';
+                    const [e, w, s] = await Promise.all([
+                        sb.from('game_embeds').select('*').order('sort_order').order('created_at', { ascending: false }),
+                        sb.from('game_words').select('*').order('track').order('level').order('word').limit(1500),
+                        sb.from('game_sentences').select('*').order('track').order('level').order('created_at', { ascending: false }).limit(500)]);
+                    const err = e.error || w.error || s.error;
+                    if (err) { this.g.err = this.gErr(err); return; }
+                    this.g.embeds = e.data || []; this.g.words = w.data || []; this.g.sentences = s.data || [];
+                    const c = {}; this.g.words.forEach(x => { const k = x.track + ' ' + x.level; c[k] = (c[k] || 0) + 1; });
+                    this.g.counts = Object.keys(c).sort().map(k => ({ k, n: c[k] }));
+                },
+                async gAddEmbed() {
+                    const e = this.g.embed;
+                    if (!/^https:\/\//i.test(e.url)) { this.showToast('الرابط يجب أن يبدأ بـ https://'); return; }
+                    const { error } = await sb.from('game_embeds').insert({ title: e.title.trim(), url: e.url.trim(), description: e.description.trim() || null, track: e.track || null });
+                    if (error) { this.showToast(this.gErr(error)); return; }
+                    this.g.embed = { title: '', url: '', description: '', track: '' }; this.showToast('تمت الإضافة'); this.gLoad();
+                },
+                async gAddWords() {
+                    const rows = []; const bad = [];
+                    this.g.wText.split('\n').map(l => l.trim()).filter(Boolean).forEach(line => {
+                        const p = line.split(';').map(x => x.trim());
+                        const art = (p[1] || '').toLowerCase();
+                        const kind = p[2] || 'noun';
+                        if (!p[0] || (art && !['der','die','das'].includes(art)) || !['noun','verb','adjective','other'].includes(kind)) { bad.push(line); return; }
+                        rows.push({ track: this.g.wTrack, level: this.g.wLevel, word: p[0], article: art || null, kind,
+                                    gloss_en: p[3] || null, gloss_fr: p[4] || null, gloss_ar: p[5] || null });
+                    });
+                    if (bad.length) { this.showToast('سطر غير صالح: ' + bad[0]); return; }
+                    if (!rows.length) return;
+                    const { error } = await sb.from('game_words').upsert(rows, { onConflict: 'track,level,word' });
+                    if (error) { this.showToast(this.gErr(error)); return; }
+                    this.g.wText = ''; this.showToast('أُضيفت ' + rows.length + ' كلمة'); this.gLoad();
+                },
+                async gAddSentences() {
+                    const rows = []; const bad = [];
+                    this.g.sText.split('\n').map(l => l.trim()).filter(Boolean).forEach(line => {
+                        const p = line.split(';').map(x => x.trim());
+                        const words = (p[0] || '').split(/\s+/).filter(Boolean);
+                        if (words.length < 3) { bad.push(line); return; }
+                        rows.push({ track: this.g.sTrack, level: this.g.sLevel, words, gloss_en: p[1] || null, gloss_fr: p[2] || null, gloss_ar: p[3] || null });
+                    });
+                    if (bad.length) { this.showToast('جملة قصيرة/غير صالحة: ' + bad[0]); return; }
+                    if (!rows.length) return;
+                    const { error } = await sb.from('game_sentences').insert(rows);
+                    if (error) { this.showToast(this.gErr(error)); return; }
+                    this.g.sText = ''; this.showToast('أُضيفت ' + rows.length + ' جملة'); this.gLoad();
+                },
+                async gToggle(table, row) {
+                    const { error } = await sb.from(table).update({ is_active: !row.is_active }).eq('id', row.id);
+                    if (error) { this.showToast(this.gErr(error)); return; }
+                    row.is_active = !row.is_active;
+                },
+                async gDelete(table, row, list) {
+                    if (!confirm('حذف هذا العنصر نهائيًا؟')) return;
+                    const { error } = await sb.from(table).delete().eq('id', row.id);
+                    if (error) { this.showToast(this.gErr(error)); return; }
+                    this.g[list] = this.g[list].filter(x => x.id !== row.id);
+                },
                 admin: null,
                 authChecked: false,
 
