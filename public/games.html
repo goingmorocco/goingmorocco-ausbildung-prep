@@ -1,0 +1,528 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ألعاب اللغة - EuroPass Academy</title>
+    <meta name="description" content="ألعاب لتعلّم اللغات مع لوحة المتصدرين">
+    <meta name="robots" content="noindex, nofollow">
+    <link rel="icon" type="image/x-icon" href="favicon.ico">
+
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+      tailwind.config = {
+        theme: { extend: {
+          colors: { flag: { black:'#06226E', red:'#DC0212', redbright:'#F0202F', blue:'#042A97', bluebright:'#3B82F6',
+                            gold:'#DC0212', cream:'#FFFFFF', ink:'#0F172A' } },
+          fontFamily: { arabic: ['Cairo','sans-serif'], mono: ['"JetBrains Mono"','monospace'] }
+        } }
+      }
+    </script>
+
+    <script src="assets/js/i18n-dict.js"></script>
+    <script src="assets/js/i18n.js"></script>
+    <link rel="stylesheet" href="assets/css/style.css">
+    <link rel="stylesheet" href="assets/css/responsive.css">
+
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="assets/js/supabase-client.js"></script>
+
+    <script defer src="https://unpkg.com/alpinejs@3.x.x/dist/cdn.min.js"></script>
+    <style>
+        [x-cloak]{display:none !important;}
+        .g-chip{padding:.4rem .9rem;border-radius:9999px;border:1.5px solid rgba(15,23,42,.15);font-weight:700;font-size:.85rem;background:#fff;transition:all .15s}
+        .g-chip.on{background:#042A97;color:#fff;border-color:#042A97}
+        .g-chip.lock{opacity:.55}
+        .g-opt{display:block;width:100%;text-align:center;padding:.9rem 1rem;border-radius:1rem;border:2px solid rgba(15,23,42,.12);background:#fff;font-weight:700;font-size:1.05rem;transition:transform .08s,border-color .15s,background .15s}
+        .g-opt:active{transform:scale(.97)}
+        .g-opt:hover{border-color:#042A97}
+        .g-opt.sel{border-color:#042A97;background:#e8eefc}
+        .g-art{font-size:1.5rem;padding:1.1rem 0}
+        .g-art.der{border-color:#3B82F6}.g-art.die{border-color:#DC0212}.g-art.das{border-color:#16a34a}
+        .g-pair{border-width:2px}
+        .g-tok{display:inline-block;padding:.5rem .9rem;margin:.25rem;border-radius:.75rem;background:#fff;border:2px solid rgba(15,23,42,.15);font-weight:700;font-size:1.05rem;direction:ltr;cursor:pointer}
+        .g-tok:active{transform:scale(.96)}
+        .g-bar{height:6px;border-radius:9999px;background:rgba(15,23,42,.1);overflow:hidden}
+        .g-bar>i{display:block;height:100%;background:linear-gradient(90deg,#042A97,#DC0212);transition:width .25s}
+        .g-timer>i{transition:width .1s linear}
+        .ltr{direction:ltr;unicode-bidi:isolate}
+        @keyframes pop{0%{transform:scale(.8);opacity:0}100%{transform:scale(1);opacity:1}}
+        .pop{animation:pop .25s ease-out}
+    </style>
+</head>
+<body class="font-arabic de-paper-bg text-flag-ink antialiased min-h-screen" x-data="gamesApp()" x-init="init()">
+
+    <div x-show="!authChecked" class="min-h-screen flex items-center justify-center de-dark-bg text-white">
+        <i class="fas fa-circle-notch fa-spin text-2xl"></i>
+    </div>
+
+    <!-- NOT LOGGED IN -->
+    <template x-if="authChecked && !user">
+        <div class="min-h-screen de-dark-bg flex items-center justify-center p-4">
+            <div class="de-card w-full max-w-md overflow-hidden text-center">
+                <div class="de-flag-ribbon"></div>
+                <div class="p-8">
+                    <span class="de-stamp de-stamp-onlight h-16 w-16 text-xs mx-auto mb-5"><i class="fas fa-gamepad"></i></span>
+                    <h1 class="text-xl font-bold mb-3">سجّل الدخول للعب</h1>
+                    <p class="text-sm text-flag-ink/60 leading-relaxed mb-6">ألعاب اللغة متاحة للأعضاء — إنشاء الحساب مجاني ويمنحك تجربة مجانية.</p>
+                    <a href="index.html" class="de-btn de-btn-primary w-full text-sm py-3"><i class="fas fa-user-plus"></i> تسجيل الدخول / إنشاء حساب</a>
+                </div>
+            </div>
+        </div>
+    </template>
+
+    <!-- APP -->
+    <template x-if="authChecked && user">
+        <div>
+            <header class="sticky top-0 z-30">
+                <div class="de-light-bg shadow-sm border-b border-black/5">
+                    <div class="max-w-4xl mx-auto px-4">
+                        <div class="flex justify-between h-16 items-center">
+                            <a href="dashboard.html" class="flex items-center gap-3">
+                                <span class="de-stamp de-stamp-onlight h-10 w-10 text-xs"><i class="fas fa-gamepad"></i></span>
+                                <span class="font-semibold">ألعاب اللغة</span>
+                            </a>
+                            <template x-if="view === 'hub'">
+                                <a href="dashboard.html" class="text-sm text-flag-ink/60 hover:text-flag-red"><i class="fas fa-arrow-right"></i> <span class="hidden sm:inline">لوحة التحكم</span></a>
+                            </template>
+                            <template x-if="view !== 'hub'">
+                                <button @click="quit()" class="text-sm text-flag-ink/60 hover:text-flag-red"><i class="fas fa-xmark"></i> خروج</button>
+                            </template>
+                        </div>
+                    </div>
+                </div>
+            </header>
+
+            <main class="max-w-4xl mx-auto px-4 py-6">
+
+                <!-- toast -->
+                <div x-show="toast" x-cloak x-transition class="fixed top-20 inset-x-4 z-50 max-w-md mx-auto de-card rounded-xl p-4 text-sm text-center shadow-xl border border-flag-red/30" x-text="toast"></div>
+
+                <!-- ===================== HUB ===================== -->
+                <div x-show="view === 'hub'">
+                    <!-- stats -->
+                    <div class="de-card-dark text-white rounded-2xl p-5 mb-5">
+                        <div class="flex items-center justify-between gap-3 mb-3">
+                            <div>
+                                <div class="text-xs text-white/60">المستوى</div>
+                                <div class="text-3xl font-extrabold font-mono" x-text="level"></div>
+                            </div>
+                            <div class="flex gap-5 text-center">
+                                <div><div class="text-xl font-bold font-mono ltr" x-text="stats.xp"></div><div class="text-[11px] text-white/60">نقاط الخبرة</div></div>
+                                <div><div class="text-xl font-bold font-mono"><i class="fas fa-fire text-orange-400"></i> <span x-text="stats.streak_days"></span></div><div class="text-[11px] text-white/60">أيام متتالية</div></div>
+                            </div>
+                        </div>
+                        <div class="g-bar bg-white/20"><i :style="'width:'+levelPct+'%'"></i></div>
+                        <div class="text-[11px] text-white/60 mt-1.5 ltr text-start" x-text="stats.xp + ' / ' + nextLevelXp + ' XP'"></div>
+                    </div>
+
+                    <!-- language + level -->
+                    <div class="de-card rounded-2xl p-4 mb-5">
+                        <div class="flex flex-wrap gap-2 mb-3">
+                            <template x-for="t in myTracks" :key="t.id">
+                                <button class="g-chip" :class="track===t.id && 'on'" @click="setTrack(t.id)"><span x-text="t.flag"></span> <span x-text="t.ar"></span></button>
+                            </template>
+                        </div>
+                        <div class="flex flex-wrap gap-2 items-center">
+                            <span class="text-xs text-flag-ink/50 me-1">المستوى:</span>
+                            <template x-for="l in ['A1','A2','B1','B2','C1']" :key="l">
+                                <button class="g-chip font-mono" :class="[lvl===l && 'on', levelLocked(l) && 'lock']" @click="pickLevel(l)">
+                                    <span x-text="l"></span><i x-show="levelLocked(l)" class="fas fa-lock text-[10px] ms-1"></i>
+                                </button>
+                            </template>
+                        </div>
+                        <p x-show="!stats.paid" class="text-xs text-flag-ink/60 mt-3 leading-relaxed">
+                            <i class="fas fa-gift text-flag-red"></i>
+                            نسخة تجريبية: المستوى A1 فقط و<b>3 جولات يوميًا</b> (اليوم: <span x-text="Math.min(stats.plays_today,3)"></span>/3).
+                            للمستويات الكاملة واللعب بلا حدود فعّل اشتراكك في هذه اللغة.
+                        </p>
+                    </div>
+
+                    <!-- tabs -->
+                    <div class="flex gap-2 mb-4">
+                        <button class="g-chip" :class="tab==='games' && 'on'" @click="tab='games'"><i class="fas fa-gamepad"></i> الألعاب</button>
+                        <button class="g-chip" :class="tab==='board' && 'on'" @click="tab='board'; loadBoard()"><i class="fas fa-trophy"></i> المتصدرون</button>
+                        <button class="g-chip" :class="tab==='more' && 'on'" @click="tab='more'; loadEmbeds()"><i class="fas fa-puzzle-piece"></i> ألعاب إضافية</button>
+                    </div>
+
+                    <!-- games -->
+                    <div x-show="tab==='games'" class="grid sm:grid-cols-2 gap-4">
+                        <template x-for="g in visibleGames" :key="g.id">
+                            <button class="de-card rounded-2xl p-5 text-start flex flex-col gap-2 hover:shadow-lg transition-shadow" @click="start(g.id)" :disabled="loading">
+                                <div class="flex items-center gap-3">
+                                    <span class="h-12 w-12 rounded-xl flex items-center justify-center text-xl text-white" :style="'background:'+g.color"><i :class="g.icon"></i></span>
+                                    <div class="flex-1">
+                                        <div class="font-bold" x-text="g.name"></div>
+                                        <div class="text-xs text-flag-ink/50" x-text="g.desc"></div>
+                                    </div>
+                                </div>
+                                <div class="flex items-center justify-between text-xs text-flag-ink/50 pt-1">
+                                    <span><i class="fas fa-medal"></i> الأفضل: <b class="font-mono" x-text="stats.best[g.id+':'+lvl] || '—'"></b></span>
+                                    <span class="text-flag-red font-bold">العب <i class="fas fa-arrow-left"></i></span>
+                                </div>
+                            </button>
+                        </template>
+                    </div>
+
+                    <!-- leaderboard -->
+                    <div x-show="tab==='board'" x-cloak>
+                        <div class="de-card rounded-2xl p-4">
+                            <div class="flex gap-2 mb-3">
+                                <button class="g-chip" :class="period==='week' && 'on'" @click="period='week'; loadBoard()">هذا الأسبوع</button>
+                                <button class="g-chip" :class="period==='all' && 'on'" @click="period='all'; loadBoard()">كل الأوقات</button>
+                            </div>
+                            <div x-show="boardLoading" class="text-center text-sm text-flag-ink/40 py-6"><i class="fas fa-circle-notch fa-spin"></i></div>
+                            <div x-show="!boardLoading && board.length === 0" class="text-center text-sm text-flag-ink/40 py-6">لا أحد في القائمة بعد — كن الأول!</div>
+                            <ol class="divide-y divide-black/5">
+                                <template x-for="r in board" :key="r.rank + r.display_name">
+                                    <li class="flex items-center gap-3 py-2.5" :class="r.is_me && 'bg-flag-blue/5 -mx-2 px-2 rounded-lg'">
+                                        <span class="w-8 text-center font-mono font-bold" x-text="r.rank <= 3 ? ['🥇','🥈','🥉'][r.rank-1] : r.rank"></span>
+                                        <span class="flex-1 font-semibold ltr text-start" x-text="r.display_name"></span>
+                                        <span class="text-xs text-flag-ink/40"><span x-text="r.plays"></span> جولة</span>
+                                        <span class="font-mono font-bold ltr" x-text="r.xp + ' XP'"></span>
+                                    </li>
+                                </template>
+                            </ol>
+                        </div>
+                        <label class="flex items-center gap-2 text-sm text-flag-ink/60 mt-4 cursor-pointer">
+                            <input type="checkbox" :checked="stats.hide_from_leaderboard" @change="togglePrivacy($event.target.checked)" class="h-4 w-4">
+                            إخفاء اسمي من لوحة المتصدرين
+                        </label>
+                    </div>
+
+                    <!-- embeds -->
+                    <div x-show="tab==='more'" x-cloak>
+                        <p class="text-xs text-flag-ink/50 mb-3"><i class="fas fa-circle-info"></i> هذه الألعاب من مواقع خارجية: ممتعة للتدريب لكنها لا تُحتسب في النقاط أو لوحة المتصدرين.</p>
+                        <div x-show="embeds.length === 0" class="de-card rounded-2xl p-8 text-center text-sm text-flag-ink/40">ستظهر هنا ألعاب إضافية يختارها لك أساتذتك قريبًا.</div>
+                        <div class="grid sm:grid-cols-2 gap-4">
+                            <template x-for="e in embeds" :key="e.id">
+                                <button class="de-card rounded-2xl p-5 text-start" @click="embed = e">
+                                    <div class="font-bold mb-1" x-text="e.title"></div>
+                                    <div class="text-xs text-flag-ink/50" x-text="e.description"></div>
+                                </button>
+                            </template>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- ===================== PLAY ===================== -->
+                <div x-show="view === 'play'" x-cloak class="max-w-xl mx-auto">
+                    <div class="flex items-center justify-between text-sm mb-2">
+                        <span class="font-bold" x-text="gameName"></span>
+                        <span class="font-mono text-flag-ink/50 ltr"><span x-text="game==='word_match' ? Object.keys(pairs).length : Math.min(idx+1, total)"></span> / <span x-text="total"></span></span>
+                    </div>
+                    <div class="g-bar mb-5"><i :style="'width:'+((game==='word_match' ? Object.keys(pairs).length : idx)/total*100)+'%'"></i></div>
+
+                    <!-- Article rush -->
+                    <div x-show="game==='article_rush' && cur" class="text-center">
+                        <div class="g-bar g-timer mb-6"><i :style="'width:'+timerPct+'%'"></i></div>
+                        <div class="de-card rounded-3xl py-10 mb-6 pop" :key="idx">
+                            <div class="text-xs text-flag-ink/40 mb-2">ما هو أداة التعريف؟</div>
+                            <div class="text-4xl font-extrabold ltr" x-text="cur && cur.word"></div>
+                        </div>
+                        <div class="grid grid-cols-3 gap-3">
+                            <button class="g-opt g-art der ltr" @click="answerArticle('der')">der</button>
+                            <button class="g-opt g-art die ltr" @click="answerArticle('die')">die</button>
+                            <button class="g-opt g-art das ltr" @click="answerArticle('das')">das</button>
+                        </div>
+                    </div>
+
+                    <!-- Speed quiz -->
+                    <div x-show="game==='speed_quiz' && cur" class="text-center">
+                        <div class="g-bar g-timer mb-6"><i :style="'width:'+timerPct+'%'"></i></div>
+                        <div class="de-card rounded-3xl py-10 mb-6">
+                            <div class="text-xs text-flag-ink/40 mb-2">اختر المعنى الصحيح</div>
+                            <div class="text-3xl font-extrabold ltr px-3" x-text="cur && cur.prompt"></div>
+                        </div>
+                        <div class="grid gap-3">
+                            <template x-for="o in (cur ? cur.options : [])" :key="o">
+                                <button class="g-opt" :class="/[؀-ۿ]/.test(o) ? '' : 'ltr'" @click="answerQuiz(o)" x-text="o"></button>
+                            </template>
+                        </div>
+                    </div>
+
+                    <!-- Word match -->
+                    <div x-show="game==='word_match'">
+                        <p class="text-sm text-center text-flag-ink/60 mb-4">اضغط كلمة ثم معناها لتكوين زوج. يمكنك إلغاء زوج بالضغط عليه.</p>
+                        <div class="grid grid-cols-2 gap-3">
+                            <div class="space-y-2">
+                                <template x-for="(w, i) in items" :key="w.id">
+                                    <button class="g-opt g-pair ltr" :class="pairColor(w.id, 'w')" :style="pairStyle(w.id,'w')" @click="tapWord(w)" x-text="w.word"></button>
+                                </template>
+                            </div>
+                            <div class="space-y-2">
+                                <template x-for="g in glosses" :key="g.token">
+                                    <button class="g-opt g-pair text-sm" :style="pairStyle(g.token,'g')" :class="pairColor(g.token, 'g')" @click="tapGloss(g)" x-text="g.gloss"></button>
+                                </template>
+                            </div>
+                        </div>
+                        <button class="de-btn de-btn-primary w-full py-3 mt-5" :disabled="Object.keys(pairs).length < total || loading" :class="Object.keys(pairs).length < total && 'opacity-40'" @click="submitMatch()">
+                            تأكيد الإجابات (<span x-text="Object.keys(pairs).length"></span>/<span x-text="total"></span>)
+                        </button>
+                    </div>
+
+                    <!-- Sentence builder -->
+                    <div x-show="game==='sentence_builder' && cur">
+                        <div class="de-card rounded-2xl p-4 mb-4 text-center">
+                            <div class="text-xs text-flag-ink/40 mb-1">رتّب الكلمات لتكوين جملة صحيحة</div>
+                            <div class="text-sm font-semibold text-flag-blue" x-text="cur && cur.hint"></div>
+                        </div>
+                        <div class="ltr min-h-[4.5rem] rounded-2xl border-2 border-dashed border-flag-blue/30 bg-white p-2 mb-4 text-center">
+                            <template x-for="(t, i) in built" :key="'b'+i+t.i">
+                                <span class="g-tok" @click="unbuild(i)" x-text="t.w"></span>
+                            </template>
+                            <span x-show="built.length === 0" class="text-sm text-flag-ink/30 leading-[3.5rem]">اضغط الكلمات بالترتيب</span>
+                        </div>
+                        <div class="ltr text-center mb-5">
+                            <template x-for="(t, i) in pool" :key="'p'+i+t.i">
+                                <span class="g-tok" @click="build(i)" x-text="t.w"></span>
+                            </template>
+                        </div>
+                        <button class="de-btn de-btn-primary w-full py-3" :disabled="pool.length > 0" :class="pool.length > 0 && 'opacity-40'" @click="checkSentence()">
+                            <span x-text="idx + 1 >= total ? 'إنهاء' : 'التالي'"></span>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- ===================== RESULT ===================== -->
+                <div x-show="view === 'result'" x-cloak class="max-w-md mx-auto text-center">
+                    <div class="de-card rounded-3xl p-8 pop">
+                        <div class="text-5xl mb-3" x-text="result && result.correct === result.total ? '🏆' : (result && result.correct >= result.total/2 ? '🎉' : '💪')"></div>
+                        <div class="text-sm text-flag-ink/50">النتيجة</div>
+                        <div class="text-5xl font-extrabold font-mono my-1 ltr" x-text="result ? result.score : 0"></div>
+                        <div x-show="result && result.personal_best" class="inline-block bg-amber-100 text-amber-800 text-xs font-bold px-3 py-1 rounded-full mb-2"><i class="fas fa-star"></i> رقم قياسي جديد!</div>
+                        <div class="grid grid-cols-3 gap-2 my-5 text-sm">
+                            <div class="rounded-xl bg-flag-blue/5 p-3"><div class="font-bold font-mono ltr"><span x-text="result ? result.correct : 0"></span>/<span x-text="result ? result.total : 0"></span></div><div class="text-[11px] text-flag-ink/50">إجابات صحيحة</div></div>
+                            <div class="rounded-xl bg-flag-blue/5 p-3"><div class="font-bold font-mono ltr">+<span x-text="result ? result.xp_earned : 0"></span></div><div class="text-[11px] text-flag-ink/50">نقاط خبرة</div></div>
+                            <div class="rounded-xl bg-flag-blue/5 p-3"><div class="font-bold font-mono"><i class="fas fa-fire text-orange-500"></i> <span x-text="result ? result.streak_days : 0"></span></div><div class="text-[11px] text-flag-ink/50">أيام متتالية</div></div>
+                        </div>
+                        <p x-show="result && result.xp_earned === 0 && result.score > 0" class="text-xs text-flag-ink/50 mb-3">وصلت إلى حد نقاط الخبرة اليومي لهذه اللغة. عُد غدًا!</p>
+                        <div class="flex gap-3">
+                            <button class="de-btn de-btn-primary flex-1 py-3" @click="start(game)" :disabled="loading"><i class="fas fa-rotate-right"></i> العب مجددًا</button>
+                            <button class="de-btn flex-1 py-3" style="background:#EEEAE0;color:#0F172A;" @click="backToHub()">الألعاب</button>
+                        </div>
+                    </div>
+                </div>
+            </main>
+
+            <!-- embed modal -->
+            <div x-show="embed" x-cloak class="fixed inset-0 z-50 bg-black/70 flex items-center justify-center p-3" @keydown.escape.window="embed=null">
+                <div class="bg-white rounded-2xl w-full max-w-4xl overflow-hidden flex flex-col" style="height:min(90vh,720px)">
+                    <div class="flex items-center justify-between px-4 py-3 border-b border-black/10">
+                        <div class="font-bold text-sm" x-text="embed && embed.title"></div>
+                        <div class="flex items-center gap-3 text-sm">
+                            <a :href="embed && embed.url" target="_blank" rel="noopener noreferrer" class="text-flag-blue"><i class="fas fa-up-right-from-square"></i> <span class="hidden sm:inline">فتح في نافذة</span></a>
+                            <button @click="embed=null" class="text-flag-ink/50"><i class="fas fa-xmark text-lg"></i></button>
+                        </div>
+                    </div>
+                    <template x-if="embed"><iframe :src="embed.url" class="flex-1 w-full" allow="fullscreen" sandbox="allow-scripts allow-same-origin allow-forms allow-popups" referrerpolicy="no-referrer"></iframe></template>
+                </div>
+            </div>
+        </div>
+    </template>
+
+<script>
+function gamesApp() {
+    const GAMES = [
+        { id:'article_rush',     name:'سباق الأدوات',   desc:'der / die / das — اختر أداة التعريف بسرعة', icon:'fas fa-bolt',        color:'#DC0212', de:true },
+        { id:'word_match',       name:'مطابقة الكلمات', desc:'صِل كل كلمة بمعناها',                      icon:'fas fa-link',        color:'#042A97' },
+        { id:'speed_quiz',       name:'اختبار السرعة',  desc:'اختر المعنى الصحيح قبل انتهاء الوقت',      icon:'fas fa-stopwatch',   color:'#0d9488' },
+        { id:'sentence_builder', name:'ترتيب الجمل',    desc:'رتّب الكلمات لتكوين جملة صحيحة',           icon:'fas fa-puzzle-piece',color:'#7c3aed' }
+    ];
+    const ITEM_SECONDS = 10;           // per-question timer for article rush / speed quiz
+    const PAIR_COLORS = ['#3B82F6','#DC0212','#16a34a','#f59e0b','#7c3aed','#0d9488','#db2777','#64748b'];
+
+    return {
+        user: null, authChecked: false,
+        view: 'hub', tab: 'games', toast: '', loading: false,
+        track: 'de', lvl: 'A1', myTracks: [],
+        stats: { xp: 0, streak_days: 0, plays_today: 0, paid: false, best: {}, hide_from_leaderboard: false },
+        board: [], boardLoading: false, period: 'week',
+        embeds: [], embed: null,
+        // play state
+        game: '', session: null, items: [], glosses: [], idx: 0, total: 0, attempts: [], t0: 0,
+        timerPct: 100, _timer: null, pairs: {}, pickedWord: null, pickedGloss: null, pairTimes: {},
+        pool: [], built: [], result: null,
+
+        // ---------- derived ----------
+        get level() { return 1 + Math.floor(Math.sqrt((this.stats.xp || 0) / 40)); },
+        get nextLevelXp() { return 40 * this.level * this.level; },
+        get levelPct() { const lo = 40 * (this.level - 1) * (this.level - 1); return Math.max(0, Math.min(100, ((this.stats.xp - lo) / (this.nextLevelXp - lo)) * 100)); },
+        get cur() { return this.items[this.idx] || null; },
+        get visibleGames() { return GAMES.filter(g => !g.de || this.track === 'de'); },
+        get gameName() { const g = GAMES.find(x => x.id === this.game); return g ? g.name : ''; },
+        levelLocked(l) { return !this.stats.paid && l !== 'A1'; },
+
+        // ---------- init ----------
+        async init() {
+            const { data: { session } } = await sb.auth.getSession();
+            if (!session) { this.authChecked = true; return; }
+            try {
+                const profile = await sbGetProfile(session.user.id);
+                if (profile.role === 'admin') { window.location.href = 'admin.html'; return; }
+                if (profile.membership_status === 'rejected') { window.location.href = 'dashboard.html'; return; }
+                this.user = profile;
+                let owned = [];
+                try { owned = (await epLoadTracks(profile.id)) || []; } catch (e) {}
+                const ids = new Set([...owned, ...(profile.paid_tracks || []), epTrack()]);
+                this.myTracks = EP_TRACKS.filter(t => ids.has(t.id));
+                this.track = epTrack();
+                this.authChecked = true;
+                await this.loadStats();
+            } catch (e) { console.error(e); this.authChecked = true; }
+        },
+        async loadStats() {
+            const { data, error } = await sb.rpc('game_my_stats', { p_track: this.track });
+            if (error) { this.say(this.errText(error)); return; }
+            this.stats = Object.assign({ best: {} }, data);
+            if (this.levelLocked(this.lvl)) this.lvl = 'A1';
+        },
+        setTrack(id) { this.track = id; epSetTrack(id); this.loadStats(); if (this.tab === 'board') this.loadBoard(); if (this.tab === 'more') this.loadEmbeds(); },
+        pickLevel(l) {
+            if (this.levelLocked(l)) { this.say('هذا المستوى متاح للمشتركين في هذه اللغة. المستوى A1 مجاني للتجربة.'); return; }
+            this.lvl = l;
+        },
+        async loadBoard() {
+            this.boardLoading = true;
+            const { data, error } = await sb.rpc('game_leaderboard', { p_track: this.track, p_period: this.period });
+            this.boardLoading = false;
+            if (error) { this.say(this.errText(error)); return; }
+            this.board = data || [];
+        },
+        async loadEmbeds() {
+            const { data } = await sb.from('game_embeds').select('*').eq('is_active', true).order('sort_order');
+            this.embeds = (data || []).filter(e => !e.track || e.track === this.track);
+        },
+        async togglePrivacy(hide) {
+            const { error } = await sb.rpc('game_set_privacy', { p_hide: hide });
+            if (error) { this.say(this.errText(error)); return; }
+            this.stats.hide_from_leaderboard = hide; this.loadBoard();
+        },
+
+        // ---------- helpers ----------
+        say(msg) { this.toast = msg; clearTimeout(this._toastT); this._toastT = setTimeout(() => this.toast = '', 4500); },
+        errText(err) {
+            const m = String((err && (err.message || err.details)) || '');
+            if (m.includes('free_limit')) return 'وصلت إلى حد 3 جولات مجانية اليوم. عُد غدًا أو فعّل اشتراكك للعب بلا حدود.';
+            if (m.includes('level_locked')) return 'هذا المستوى متاح للمشتركين فقط.';
+            if (m.includes('not_enough_content')) return 'لا يوجد محتوى كافٍ لهذا المستوى بعد. جرّب مستوى أو لعبة أخرى.';
+            if (m.includes('game_not_for_track')) return 'هذه اللعبة متاحة للألمانية فقط.';
+            if (m.includes('session_expired')) return 'انتهت صلاحية الجولة. ابدأ جولة جديدة.';
+            if (m.includes('not_authenticated')) return 'انتهت الجلسة. سجّل الدخول من جديد.';
+            if (m.includes('game_start') || m.includes('game_my_stats') || m.includes('does not exist') || err.code === 'PGRST202')
+                return 'الألعاب غير مفعّلة بعد. سيتم تفعيلها قريبًا.';
+            return 'حدث خطأ، حاول مرة أخرى.';
+        },
+        shuffleKeep(a) { return a; },
+
+        // ---------- play ----------
+        async start(gameId) {
+            if (this.loading) return;
+            this.loading = true;
+            try {
+                const { data, error } = await sb.rpc('game_start', { p_game: gameId, p_track: this.track, p_level: this.lvl, p_lang: window.epLang || 'ar' });
+                if (error) { this.say(this.errText(error)); await this.loadStats(); this.view = 'hub'; return; }
+                this.game = gameId; this.session = data.session_id; this.items = data.items || []; this.glosses = data.glosses || [];
+                this.total = this.items.length; this.idx = 0; this.attempts = []; this.pairs = {}; this.pairTimes = {};
+                this.pickedWord = this.pickedGloss = null; this.result = null;
+                this.view = 'play';
+                window.scrollTo(0, 0);
+                if (gameId === 'word_match') this.t0 = Date.now();
+                else if (gameId === 'sentence_builder') this.loadSentence();
+                else this.nextItem();
+            } finally { this.loading = false; }
+        },
+        nextItem() { this.t0 = Date.now(); this.startTimer(); },
+        startTimer() {
+            clearInterval(this._timer); this.timerPct = 100;
+            this._timer = setInterval(() => {
+                const left = 1 - (Date.now() - this.t0) / (ITEM_SECONDS * 1000);
+                this.timerPct = Math.max(0, left * 100);
+                if (left <= 0) { clearInterval(this._timer); this.record('', true); }   // time out = no answer
+            }, 100);
+        },
+        record(answer, timedOut) {
+            if (!this.cur) return;
+            clearInterval(this._timer);
+            this.attempts.push({ id: this.cur.id, a: answer, ms: timedOut ? 30000 : Date.now() - this.t0 });
+            this.advance();
+        },
+        advance() {
+            this.idx++;
+            if (this.idx >= this.total) return this.finish();
+            if (this.game === 'sentence_builder') this.loadSentence(); else this.nextItem();
+        },
+        answerArticle(a) { this.record(a); },
+        answerQuiz(o) { this.record(o); },
+
+        // word match
+        pairColor() { return ''; },
+        pairIndexOf(key, side) {
+            const ids = Object.keys(this.pairs);
+            return side === 'w' ? ids.indexOf(key) : ids.findIndex(id => this.pairs[id] === key);
+        },
+        pairStyle(key, side) {
+            const i = this.pairIndexOf(key, side);
+            if (i >= 0) { const c = PAIR_COLORS[i % PAIR_COLORS.length]; return `border-color:${c};background:${c}18`; }
+            if ((side === 'w' && this.pickedWord === key) || (side === 'g' && this.pickedGloss === key)) return 'border-color:#042A97;background:#e8eefc';
+            return '';
+        },
+        tapWord(w) {
+            if (this.pairs[w.id]) { delete this.pairs[w.id]; this.pairs = { ...this.pairs }; return; }
+            this.pickedWord = this.pickedWord === w.id ? null : w.id; this.tryPair();
+        },
+        tapGloss(g) {
+            const owner = Object.keys(this.pairs).find(id => this.pairs[id] === g.token);
+            if (owner) { delete this.pairs[owner]; this.pairs = { ...this.pairs }; return; }
+            this.pickedGloss = this.pickedGloss === g.token ? null : g.token; this.tryPair();
+        },
+        tryPair() {
+            if (this.pickedWord && this.pickedGloss) {
+                this.pairs = { ...this.pairs, [this.pickedWord]: this.pickedGloss };
+                this.pairTimes[this.pickedWord] = Date.now();
+                this.pickedWord = this.pickedGloss = null;
+            }
+        },
+        submitMatch() {
+            const ids = Object.keys(this.pairs).sort((a, b) => this.pairTimes[a] - this.pairTimes[b]);
+            let last = this.t0;
+            this.attempts = ids.map(id => { const ms = Math.max(300, this.pairTimes[id] - last); last = this.pairTimes[id]; return { id, a: this.pairs[id], ms }; });
+            this.finish();
+        },
+
+        // sentence builder
+        loadSentence() {
+            this.t0 = Date.now(); this.built = [];
+            this.pool = (this.cur.tokens || []).map((w, i) => ({ w, i }));
+        },
+        build(i) { this.built.push(this.pool.splice(i, 1)[0]); },
+        unbuild(i) { this.pool.push(this.built.splice(i, 1)[0]); },
+        checkSentence() {
+            if (this.pool.length) return;
+            this.attempts.push({ id: this.cur.id, a: this.built.map(t => t.w), ms: Date.now() - this.t0 });
+            this.advance();
+        },
+
+        async finish() {
+            clearInterval(this._timer);
+            this.loading = true;
+            try {
+                const { data, error } = await sb.rpc('game_finish', { p_session: this.session, p_attempts: this.attempts });
+                if (error) { this.say(this.errText(error)); this.view = 'hub'; return; }
+                this.result = data; this.view = 'result';
+                this.stats.xp = data.total_xp; this.stats.streak_days = data.streak_days;
+                await this.loadStats();
+                window.scrollTo(0, 0);
+            } finally { this.loading = false; }
+        },
+        quit() { clearInterval(this._timer); this.view = 'hub'; this.loadStats(); },
+        backToHub() { this.view = 'hub'; this.tab = 'games'; }
+    };
+}
+</script>
+</body>
+</html>
