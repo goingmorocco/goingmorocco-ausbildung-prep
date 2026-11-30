@@ -75,7 +75,10 @@
         <span class="de-stamp de-stamp-onlight h-10 w-10 text-xs"><i class="fas fa-chalkboard-user"></i></span>
         <span class="font-semibold">لوحة المدرّس</span>
       </div>
-      <a :href="isAdmin ? 'admin.html' : 'live.html'" class="text-sm text-flag-ink/60 hover:text-flag-red"><i class="fas fa-arrow-right"></i> رجوع</a>
+      <div class="flex items-center gap-4">
+        <a x-show="isAdmin" :href="'admin.html'" class="text-sm text-flag-ink/60 hover:text-flag-red"><i class="fas fa-arrow-right"></i> رجوع</a>
+        <button @click="logout()" class="text-sm text-flag-ink/60 hover:text-flag-red" title="تسجيل الخروج"><i class="fas fa-sign-out-alt"></i> تسجيل الخروج</button>
+      </div>
     </div>
   </header>
 
@@ -943,6 +946,7 @@ function teacherApp() {
       } catch (e) { console.error(e); this.authChecked = true; }
     },
 
+    async logout() { await sb.auth.signOut(); window.location.href = 'index.html'; },
     say(m) { this.toast = m; clearTimeout(this._t); this._t = setTimeout(() => this.toast = '', 3500); },
     fmt(iso) { return new Date(iso).toLocaleString('fr-MA', { dateStyle: 'medium', timeStyle: 'short' }); },
     fail(e, fallback) { console.error(e); this.say((e && e.message && /forbidden|not_enrolled/.test(e.message)) ? 'غير مسموح' : fallback); },
