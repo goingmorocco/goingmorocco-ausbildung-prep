@@ -87,6 +87,7 @@
     <div class="grid lg:grid-cols-3 gap-6">
       <!-- Groups column -->
       <aside class="lg:col-span-1 space-y-4 min-w-0">
+        <button @click="current = null; loadHome()" class="w-full de-card px-4 py-3 text-start font-bold text-sm flex items-center gap-2" :class="!current ? 'ring-2 ring-flag-red' : ''"><i class="fas fa-house text-flag-red"></i> الرئيسية</button>
         <div class="de-card p-4">
           <h2 class="font-bold mb-3">المجموعات</h2>
           <p x-show="!groups.length" class="text-sm text-flag-ink/50">لا توجد مجموعات بعد.</p>
@@ -165,7 +166,92 @@
 
       <!-- Detail column -->
       <section class="lg:col-span-2 space-y-6 min-w-0">
-        <div x-show="!current" class="de-card p-10 text-center text-flag-ink/50">اختر مجموعة للبدء.</div>
+        <div x-show="!current" class="space-y-6 min-w-0">
+          <!-- Quick actions -->
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+            <template x-for="a in [['session','fa-video','حصة جديدة'],['hw','fa-book-bookmark','واجب جديد'],['ex','fa-pen-ruler','تمرين جديد'],['grade','fa-check-double','تصحيح']]" :key="a[0]">
+              <button @click="quick(a[0])" class="de-card p-4 text-center hover:bg-flag-cream transition-colors">
+                <i class="fas text-lg text-flag-red" :class="a[1]"></i>
+                <div class="text-sm font-semibold mt-2" x-text="a[2]"></div>
+              </button>
+            </template>
+          </div>
+
+          <p x-show="homeErr" class="text-sm text-red-700" x-text="homeErr"></p>
+          <div x-show="homeLoading" class="de-card p-6 text-center text-flag-ink/50"><i class="fas fa-circle-notch fa-spin"></i></div>
+
+          <template x-if="home">
+          <div class="space-y-6 min-w-0">
+            <!-- Needs attention -->
+            <div class="de-card p-5">
+              <h3 class="font-bold mb-3"><i class="fas fa-bell text-flag-red"></i> يحتاج انتباهك</h3>
+              <p x-show="!home.to_grade.length && !home.quiet.length" class="text-sm text-emerald-700"><i class="fas fa-circle-check"></i> لا شيء معلّق. أحسنت!</p>
+              <div class="space-y-2">
+                <template x-for="t in home.to_grade" :key="t.exercise_id">
+                  <button @click="gradeEx(t)" class="w-full flex items-center gap-3 text-start rounded-xl border border-amber-200 bg-amber-50/60 px-3 py-2.5 text-sm hover:bg-amber-50">
+                    <i class="fas fa-pen-to-square text-amber-700"></i>
+                    <span class="flex-1 min-w-0"><span class="font-semibold" x-text="t.title"></span> <span class="text-xs text-flag-ink/50" x-text="'· ' + t.group_name"></span></span>
+                    <span class="text-xs font-semibold text-amber-800" x-text="t.n + ' بانتظار التصحيح'"></span>
+                  </button>
+                </template>
+                <template x-for="q in home.quiet.slice(0, 8)" :key="q.group_id + q.student_id">
+                  <button @click="openGroup(q.group_id)" class="w-full flex items-center gap-3 text-start rounded-xl border border-black/10 px-3 py-2.5 text-sm hover:bg-flag-cream">
+                    <i class="fas fa-user-clock text-flag-ink/50"></i>
+                    <span class="flex-1 min-w-0"><span class="font-semibold" x-text="q.name"></span> <span class="text-xs text-flag-ink/50" x-text="'· ' + q.group_name"></span></span>
+                    <span class="text-xs text-red-700" x-text="q.last_activity ? ('منذ ' + daysAgo(q.last_activity) + ' يومًا') : 'لم يبدأ بعد'"></span>
+                  </button>
+                </template>
+                <p x-show="home.quiet.length > 8" class="text-xs text-flag-ink/50" x-text="'+ ' + (home.quiet.length - 8) + ' طلاب آخرين غير نشطين'"></p>
+              </div>
+            </div>
+
+            <!-- This week -->
+            <div class="de-card p-5">
+              <h3 class="font-bold mb-3"><i class="fas fa-calendar-week text-flag-red"></i> جدول الأسبوع</h3>
+              <p x-show="!home.week.length" class="text-sm text-flag-ink/50">لا توجد حصص في الأيام الثمانية القادمة. استخدم «حصة جديدة» (مع التكرار الأسبوعي).</p>
+              <template x-for="d in weekDays()" :key="d.key">
+                <div class="mb-3 last:mb-0">
+                  <div class="text-xs font-bold text-flag-ink/60 mb-1.5" x-text="d.label"></div>
+                  <div class="space-y-2">
+                    <template x-for="s in d.items" :key="s.id">
+                      <div class="flex items-center gap-3 rounded-xl border border-black/10 px-3 py-2.5 text-sm">
+                        <span class="font-mono font-bold w-14" x-text="hm(s.starts_at)"></span>
+                        <button @click="openGroup(s.group_id)" class="flex-1 min-w-0 text-start">
+                          <span class="font-semibold" x-text="s.title"></span>
+                          <span class="text-xs text-flag-ink/50" x-text="' · ' + s.group_name + ' · ' + s.duration + ' د'"></span>
+                        </button>
+                        <span class="text-base" x-text="({de:'🇩🇪',en:'🇬🇧',fr:'🇫🇷',es:'🇪🇸'}[s.track] || '')"></span>
+                        <a :href="s.join_url" target="_blank" rel="noopener" class="text-xs px-3 py-1.5 rounded-full border border-black/15 hover:bg-flag-cream"><i class="fas fa-video"></i> فتح</a>
+                      </div>
+                    </template>
+                  </div>
+                </div>
+              </template>
+            </div>
+
+            <!-- Insights, one card per group (each in its own language) -->
+            <div class="de-card p-5">
+              <h3 class="font-bold mb-3"><i class="fas fa-chart-simple text-flag-red"></i> نظرة على المجموعات</h3>
+              <p x-show="!home.groups.length" class="text-sm text-flag-ink/50">لا توجد مجموعات نشطة بعد.</p>
+              <div class="grid sm:grid-cols-2 gap-3">
+                <template x-for="g in home.groups" :key="g.id">
+                  <button @click="openGroup(g.id)" class="text-start rounded-xl border border-black/10 p-4 hover:bg-flag-cream">
+                    <div class="flex items-center justify-between gap-2">
+                      <span class="font-semibold text-sm" x-text="g.name"></span>
+                      <span class="text-xs text-flag-ink/50" x-text="({de:'🇩🇪',en:'🇬🇧',fr:'🇫🇷',es:'🇪🇸'}[g.track] || '') + ' ' + (g.level || '')"></span>
+                    </div>
+                    <div class="grid grid-cols-3 gap-2 mt-3 text-center">
+                      <div><div class="text-lg font-bold" x-text="g.active_7d + '/' + g.students"></div><div class="text-[11px] text-flag-ink/50">نشطون (7 أيام)</div></div>
+                      <div><div class="text-lg font-bold" x-text="g.avg_score != null ? g.avg_score + '%' : '—'"></div><div class="text-[11px] text-flag-ink/50">متوسط الاختبارات</div></div>
+                      <div><div class="text-lg font-bold" x-text="g.attendance_pct != null ? g.attendance_pct + '%' : '—'"></div><div class="text-[11px] text-flag-ink/50">الحضور</div></div>
+                    </div>
+                  </button>
+                </template>
+              </div>
+            </div>
+          </div>
+          </template>
+        </div>
 
         <template x-if="current">
           <div class="space-y-6 min-w-0">
@@ -225,6 +311,7 @@
             </div>
 
             <!-- Homework -->
+            <span id="sec-hw"></span>
             <div class="de-card p-5 min-w-0">
               <h3 class="font-bold mb-3"><i class="fas fa-book-bookmark text-flag-red"></i> الواجبات</h3>
               <p x-show="hwErr" class="text-sm text-red-700 mb-3" x-text="hwErr"></p>
@@ -256,6 +343,7 @@
               </div>
 
               <!-- Exercises / quizzes made in the editor -->
+            <span id="sec-ex"></span>
               <div class="border-t border-black/10 pt-4 mb-4 space-y-2">
                 <div class="flex items-center justify-between gap-2">
                   <h4 class="font-semibold text-sm"><i class="fas fa-pen-ruler text-flag-red"></i> تمارين واختبارات قصيرة</h4>
@@ -309,7 +397,7 @@
             </div>
 
             <!-- New session -->
-            <div class="de-card p-5">
+            <div class="de-card p-5" id="sec-session">
               <h3 class="font-bold mb-3">جدولة حصة</h3>
               <div class="grid sm:grid-cols-2 gap-3">
                 <input x-model="form.title" placeholder="عنوان الحصة" class="px-3 py-2 rounded-lg border border-black/10 text-sm sm:col-span-2">
@@ -317,8 +405,14 @@
                 <input x-model.number="form.duration" type="number" min="5" max="480" placeholder="المدة (دقيقة)" class="px-3 py-2 rounded-lg border border-black/10 text-sm">
                 <input x-model="form.url" type="url" dir="ltr" placeholder="https://zoom.us/j/… أو https://meet.google.com/…" class="px-3 py-2 rounded-lg border border-black/10 text-sm sm:col-span-2">
                 <textarea x-model="form.notes" rows="2" placeholder="ملاحظات للطلاب (اختياري)" class="px-3 py-2 rounded-lg border border-black/10 text-sm sm:col-span-2"></textarea>
+                <label class="flex items-center gap-2 text-sm sm:col-span-2 flex-wrap">
+                  <i class="fas fa-rotate text-flag-ink/50"></i> <span>تكرار أسبوعي لمدة</span>
+                  <input x-model.number="form.repeat" type="number" min="1" max="26" class="w-20 px-2 py-1.5 rounded-lg border border-black/10 text-sm text-center">
+                  <span>أسبوع</span>
+                  <span x-show="form.repeat > 1 && form.starts" class="text-xs text-flag-ink/50" x-text="'كل ' + weekdayOf(form.starts) + ' · حتى ' + repeatEnd()"></span>
+                </label>
               </div>
-              <button @click="createSession()" class="de-btn de-btn-primary text-sm px-6 py-2 mt-3"><i class="fas fa-plus"></i> نشر الحصة</button>
+              <button @click="createSession()" class="de-btn de-btn-primary text-sm px-6 py-2 mt-3"><i class="fas fa-plus"></i> <span x-text="form.repeat > 1 ? ('نشر ' + form.repeat + ' حصص') : 'نشر الحصة'"></span></button>
             </div>
 
             <!-- Sessions -->
@@ -794,7 +888,47 @@ function teacherApp() {
       this.progress = data || [];
     },
     newGroup: { name: '', level: '', track: 'de' }, teacherEmail: '', assignEmail: '', enrollEmail: '',
-    form: { title: '', starts: '', duration: 60, url: '', notes: '' },
+    form: { title: '', starts: '', duration: 60, url: '', notes: '', repeat: 1 },
+    home: null, homeErr: '', homeLoading: false,
+    async loadHome() {
+      this.homeLoading = true; this.homeErr = '';
+      const { data, error } = await sb.rpc('teacher_home');
+      this.homeLoading = false;
+      if (error) { console.error('home', error); this.homeErr = 'تعذّر تحميل الرئيسية: ' + (error.message || ''); return; }
+      this.home = data;
+    },
+    daysAgo(iso) { return Math.max(1, Math.floor((Date.now() - new Date(iso).getTime()) / 86400000)); },
+    hm(iso) { return new Date(iso).toLocaleTimeString('fr-MA', { hour: '2-digit', minute: '2-digit' }); },
+    weekDays() {
+      const out = [], by = {};
+      ((this.home && this.home.week) || []).forEach(s => {
+        const d = new Date(s.starts_at), key = d.getFullYear() + '-' + d.getMonth() + '-' + d.getDate();
+        if (!by[key]) { by[key] = { key, label: d.toLocaleDateString('ar-MA-u-nu-latn', { weekday: 'long', day: 'numeric', month: 'long' }), items: [] }; out.push(by[key]); }
+        by[key].items.push(s);
+      });
+      return out;
+    },
+    weekdayOf(local) { return local ? new Date(local).toLocaleDateString('ar-MA-u-nu-latn', { weekday: 'long' }) : ''; },
+    repeatEnd() {
+      if (!this.form.starts) return '';
+      const d = new Date(this.form.starts); d.setDate(d.getDate() + 7 * ((this.form.repeat || 1) - 1));
+      return d.toLocaleDateString('ar-MA-u-nu-latn', { day: 'numeric', month: 'long' });
+    },
+    async openGroup(id) { const g = this.groups.find(x => x.id === id); if (g) { await this.selectGroup(g); window.scrollTo({ top: 0, behavior: 'smooth' }); } },
+    async gradeEx(t) { window.dispatchEvent(new CustomEvent('open-exercise-results', { detail: { exerciseId: t.exercise_id, title: t.title } })); },
+    async quick(kind) {
+      if (kind === 'grade') {
+        const t = this.home && this.home.to_grade[0];
+        if (t) return this.gradeEx(t);
+        return this.say('لا توجد تسليمات بانتظار التصحيح');
+      }
+      if (!this.current) {
+        if (this.groups.length === 1) await this.selectGroup(this.groups[0]);
+        else return this.say('اختر مجموعة أولًا من القائمة');
+      }
+      if (kind === 'ex') return this.newExercise();
+      this.$nextTick(() => { const el = document.getElementById(kind === 'session' ? 'sec-session' : 'sec-hw'); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' }); });
+    },
 
     async init() {
       window.addEventListener('exercise-saved', () => { if (this.current) this.loadExercises(); this.say('تم حفظ التمرين'); });
@@ -805,7 +939,7 @@ function teacherApp() {
         this.user = p; this.isAdmin = p.role === 'admin';
         this.allowed = p.role === 'admin' || p.role === 'teacher';
         this.authChecked = true;
-        if (this.allowed) { await this.loadGroups(); this.loadResources(); }
+        if (this.allowed) { await this.loadGroups(); this.loadResources(); this.loadHome(); window.addEventListener('exercise-graded', () => { if (!this.current) this.loadHome(); }); }
       } catch (e) { console.error(e); this.authChecked = true; }
     },
 
@@ -823,6 +957,7 @@ function teacherApp() {
     async selectGroup(g) {
       this.current = g; this.openSession = null; this.attendance = [];
       this.hw.track = g.track || 'de'; if (this.hw.kind === 'test') this.loadHwTests();
+      this.res.track = g.track || this.res.track;
       this.teacherName = '';
       if (g.teacher_id) {
         const { data } = await sb.from('users').select('full_name').eq('id', g.teacher_id).maybeSingle();
@@ -886,13 +1021,17 @@ function teacherApp() {
       if (!f.title.trim() || !f.starts || !/^https?:\/\//i.test(f.url.trim())) return this.say('أكمل العنوان والموعد والرابط (يبدأ بـ https://)');
       const u = f.url.trim();
       const platform = /zoom\./i.test(u) ? 'zoom' : /meet\.google\./i.test(u) ? 'meet' : 'other';
-      const { error } = await sb.from('class_sessions').insert({
-        group_id: this.current.id, title: f.title.trim(), starts_at: new Date(f.starts).toISOString(),
-        duration_minutes: f.duration || 60, join_url: u, platform, notes: f.notes.trim() || null, created_by: this.user.id
-      });
+      const n = Math.min(26, Math.max(1, Math.floor(Number(f.repeat) || 1)));
+      const rows = [];
+      for (let i = 0; i < n; i++) {
+        const d = new Date(f.starts); d.setDate(d.getDate() + 7 * i);   // same wall-clock time every week (DST-safe)
+        rows.push({ group_id: this.current.id, title: f.title.trim(), starts_at: d.toISOString(),
+          duration_minutes: f.duration || 60, join_url: u, platform, notes: f.notes.trim() || null, created_by: this.user.id });
+      }
+      const { error } = await sb.from('class_sessions').insert(rows);
       if (error) return this.fail(error, 'تعذّر نشر الحصة');
-      this.form = { title: '', starts: '', duration: 60, url: '', notes: '' };
-      this.say('تم نشر الحصة'); this.loadSessions();
+      this.form = { title: '', starts: '', duration: 60, url: '', notes: '', repeat: 1 };
+      this.say(n > 1 ? ('تم نشر ' + n + ' حصص أسبوعية') : 'تم نشر الحصة'); this.loadSessions();
     },
     async removeSession(s) {
       if (!confirm('حذف هذه الحصة وسجل حضورها؟')) return;
