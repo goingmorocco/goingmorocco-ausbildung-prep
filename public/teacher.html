@@ -95,6 +95,46 @@
           </div>
         </div>
 
+        <!-- Resource library -->
+        <div class="de-card p-4 space-y-3 min-w-0">
+          <h3 class="font-bold text-sm"><i class="fas fa-folder-open text-flag-red"></i> مكتبة الموارد</h3>
+          <p x-show="resErr" class="text-xs text-red-700" x-text="resErr"></p>
+          <div class="grid grid-cols-4 gap-1.5 text-xs">
+            <template x-for="t in [['pdf','fa-file-pdf','PDF'],['audio','fa-headphones','صوت'],['youtube','fa-brands fa-youtube','يوتيوب'],['link','fa-link','رابط']]" :key="t[0]">
+              <button @click="res.type = t[0]" class="py-2 rounded-lg border" :class="res.type === t[0] ? 'bg-flag-black text-white border-flag-black' : 'border-black/10'"><i class="fas" :class="t[1]"></i> <span x-text="t[2]"></span></button>
+            </template>
+          </div>
+          <input x-model="res.title" placeholder="العنوان" class="w-full px-3 py-2 rounded-lg border border-black/10 text-sm">
+          <input x-model="res.description" placeholder="وصف (اختياري)" class="w-full px-3 py-2 rounded-lg border border-black/10 text-sm">
+          <div class="grid grid-cols-2 gap-2">
+            <select x-model="res.track" class="px-3 py-2 rounded-lg border border-black/10 text-sm bg-white">
+              <option value="de">🇩🇪 الألمانية</option><option value="en">🇬🇧 الإنجليزية</option><option value="fr">🇫🇷 الفرنسية</option><option value="es">🇪🇸 الإسبانية</option>
+            </select>
+            <select x-model="res.level" class="px-3 py-2 rounded-lg border border-black/10 text-sm bg-white font-mono">
+              <option value="">كل المستويات</option><option>A1</option><option>A2</option><option>B1</option><option>B2</option><option>C1</option>
+            </select>
+          </div>
+          <div x-show="res.type === 'pdf' || res.type === 'audio'">
+            <input type="file" :accept="res.type === 'pdf' ? 'application/pdf' : 'audio/*'" @change="res.file = $event.target.files[0]" class="w-full text-xs file:me-2 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:bg-flag-black/5">
+          </div>
+          <input x-show="res.type === 'youtube' || res.type === 'link'" x-model="res.url" dir="ltr" placeholder="https://..." class="w-full px-3 py-2 rounded-lg border border-black/10 text-sm">
+          <label class="flex items-center gap-2 text-sm cursor-pointer"><input type="checkbox" x-model="res.is_free" class="h-4 w-4"> مجاني (يظهر للطلاب غير المشتركين)</label>
+          <button @click="addResource()" :disabled="resBusy" class="de-btn de-btn-primary text-sm w-full py-2 disabled:opacity-50"><span x-text="resBusy ? 'جاري الرفع...' : 'إضافة'"></span></button>
+
+          <div class="border-t border-black/10 pt-3 space-y-1.5 max-h-72 overflow-y-auto">
+            <template x-for="r in resources" :key="r.id">
+              <div class="flex items-center gap-2 text-sm">
+                <i class="fas w-4 text-center text-flag-ink/50" :class="{pdf:'fa-file-pdf', audio:'fa-headphones', youtube:'fa-brands fa-youtube', link:'fa-link'}[r.type]"></i>
+                <span class="flex-1 truncate" x-text="r.title"></span>
+                <span x-show="r.level" class="text-[10px] font-mono text-flag-ink/50" x-text="r.level"></span>
+                <span x-show="r.is_free" class="text-[10px] px-1.5 rounded-full bg-emerald-50 text-emerald-700">مجاني</span>
+                <button @click="removeResource(r)" class="text-red-600 text-xs"><i class="fas fa-trash"></i></button>
+              </div>
+            </template>
+            <p x-show="!resErr && resources.length === 0" class="text-xs text-flag-ink/40">لا توجد موارد بعد.</p>
+          </div>
+        </div>
+
         <div x-show="isAdmin" x-cloak class="de-card p-4 space-y-2">
           <h3 class="font-bold text-sm">مجموعة جديدة</h3>
           <input x-model="newGroup.name" placeholder="اسم المجموعة" class="w-full px-3 py-2 rounded-lg border border-black/10 text-sm">
@@ -326,6 +366,55 @@ function teacherApp() {
     teacherName: '', toast: '', _t: null,
     progress: [], progressErr: '',
     homework: [], hwErr: '', openHw: null, hwTests: [],
+    resources: [], resErr: '', resBusy: false,
+    res: { type: 'pdf', title: '', description: '', track: 'de', level: '', url: '', file: null, is_free: false },
+    ytId(u) { const m = String(u).match(/(?:youtu\.be\/|v=|embed\/|shorts\/)([A-Za-z0-9_-]{11})/); return m ? m[1] : null; },
+    async loadResources() {
+      this.resErr = '';
+      let q = sb.from('resources').select('*').order('created_at', { ascending: false }).limit(200);
+      if (!this.isAdmin) q = q.eq('uploaded_by', this.user.id);
+      const { data, error } = await q;
+      if (error) { this.resErr = 'تعذّر تحميل الموارد'; return; }
+      this.resources = data || [];
+    },
+    async addResource() {
+      const f = this.res;
+      if (!f.title.trim()) return this.say('أدخل العنوان');
+      const row = { title: f.title.trim(), description: f.description.trim() || null, type: f.type, track: f.track,
+                    level: f.level || null, is_free: !!f.is_free, uploaded_by: this.user.id };
+      this.resBusy = true;
+      try {
+        if (f.type === 'pdf' || f.type === 'audio') {
+          if (!f.file) { this.say('اختر ملفًا'); return; }
+          if (f.file.size > 50 * 1024 * 1024) { this.say('الملف كبير (الحد 50 ميغابايت)'); return; }
+          const path = crypto.randomUUID() + '-' + f.file.name.replace(/[^a-zA-Z0-9.\-_]/g, '_');
+          const up = await sb.storage.from('resources').upload(path, f.file);
+          if (up.error) throw up.error;
+          row.file_path = path;
+        } else if (f.type === 'youtube') {
+          const id = this.ytId(f.url.trim());
+          if (!id) { this.say('رابط يوتيوب غير صالح'); return; }
+          row.youtube_id = id;
+        } else {
+          if (!/^https:\/\//i.test(f.url.trim())) { this.say('الرابط يجب أن يبدأ بـ https://'); return; }
+          row.url = f.url.trim();
+        }
+        const { error } = await sb.from('resources').insert(row);
+        if (error) throw error;
+        this.res = { type: f.type, title: '', description: '', track: f.track, level: f.level, url: '', file: null, is_free: false };
+        this.say('تمت الإضافة'); this.loadResources();
+      } catch (e) {
+        console.error(e);
+        this.say(/type_data_check|resources_type_check|level|is_free|url/i.test(String(e.message || '')) ? 'شغّل ملف migration الخاص بالمكتبة في Supabase' : 'تعذّر الرفع');
+      } finally { this.resBusy = false; }
+    },
+    async removeResource(r) {
+      if (!confirm('حذف هذا المورد؟')) return;
+      const { error } = await sb.from('resources').delete().eq('id', r.id);
+      if (error) return this.fail(error, 'تعذّر الحذف');
+      if (r.file_path) { try { await sb.storage.from('resources').remove([r.file_path]); } catch (e) {} }
+      this.loadResources();
+    },
     hw: { title: '', instructions: '', kind: 'game', game: 'speed_quiz', track: 'de', level: 'A1', test_id: '', target_count: 1, due: '' },
     GAME_NAMES: { article_rush: 'سباق الأدوات', word_match: 'مطابقة الكلمات', speed_quiz: 'اختبار السرعة', sentence_builder: 'ترتيب الجمل' },
     hwDesc(h) {
@@ -393,7 +482,7 @@ function teacherApp() {
         this.user = p; this.isAdmin = p.role === 'admin';
         this.allowed = p.role === 'admin' || p.role === 'teacher';
         this.authChecked = true;
-        if (this.allowed) await this.loadGroups();
+        if (this.allowed) { await this.loadGroups(); this.loadResources(); }
       } catch (e) { console.error(e); this.authChecked = true; }
     },
 
