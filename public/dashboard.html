@@ -2085,6 +2085,17 @@ html[dir="ltr"] .ep-pane { direction: ltr; }
                 <button x-show="qi === d.questions.length-1" @click="askSubmit()" class="de-btn de-btn-primary text-sm py-2.5 px-6"><i class="fas fa-paper-plane"></i> تسليم</button>
               </div>
 
+              <div x-show="confirmExit" x-cloak class="absolute inset-0 z-10 bg-black/50 flex items-center justify-center p-4">
+                <div class="bg-white rounded-2xl p-5 max-w-sm w-full space-y-3 text-center">
+                  <div class="font-bold">الخروج من التمرين؟</div>
+                  <p class="text-sm text-flag-ink/60">سيُحفظ تقدّمك على هذا الجهاز ويمكنك المتابعة لاحقًا.</p>
+                  <div class="flex gap-2">
+                    <button @click="confirmExit=false" class="flex-1 py-2.5 rounded-full border border-black/15 text-sm">البقاء</button>
+                    <button @click="forceClose()" class="flex-1 de-btn de-btn-primary text-sm py-2.5">خروج</button>
+                  </div>
+                </div>
+              </div>
+
               <div x-show="confirmSubmit" x-cloak class="absolute inset-0 bg-black/50 flex items-center justify-center p-4">
                 <div class="bg-white rounded-2xl p-5 max-w-sm w-full space-y-3 text-center">
                   <div class="font-bold">تسليم التمرين؟</div>
