@@ -80,7 +80,7 @@
 
     <div class="grid lg:grid-cols-3 gap-6">
       <!-- Groups column -->
-      <aside class="lg:col-span-1 space-y-4">
+      <aside class="lg:col-span-1 space-y-4 min-w-0">
         <div class="de-card p-4">
           <h2 class="font-bold mb-3">المجموعات</h2>
           <p x-show="!groups.length" class="text-sm text-flag-ink/50">لا توجد مجموعات بعد.</p>
@@ -118,11 +118,53 @@
       </aside>
 
       <!-- Detail column -->
-      <section class="lg:col-span-2 space-y-6">
+      <section class="lg:col-span-2 space-y-6 min-w-0">
         <div x-show="!current" class="de-card p-10 text-center text-flag-ink/50">اختر مجموعة للبدء.</div>
 
         <template x-if="current">
-          <div class="space-y-6">
+          <div class="space-y-6 min-w-0">
+
+            <!-- Student progress -->
+            <div class="de-card p-5 min-w-0 overflow-hidden">
+              <div class="flex items-center justify-between gap-2 mb-3">
+                <h3 class="font-bold"><i class="fas fa-chart-line text-flag-red"></i> تقدّم الطلاب <span class="text-xs font-normal text-flag-ink/40">(آخر 30 يومًا)</span></h3>
+                <span x-show="progress.length" class="text-xs px-2.5 py-1 rounded-full" :class="inactiveCount ? 'bg-red-50 text-red-700' : 'bg-emerald-50 text-emerald-700'"
+                      x-text="inactiveCount ? (inactiveCount + ' غير نشط') : 'الجميع نشط'"></span>
+              </div>
+              <p x-show="progressErr" class="text-sm text-red-700" x-text="progressErr"></p>
+              <p x-show="!progressErr && progress.length === 0" class="text-sm text-flag-ink/50">لا يوجد طلاب مسجّلون في هذه المجموعة.</p>
+              <div x-show="progress.length" class="overflow-x-auto -mx-2">
+                <table class="w-full text-sm min-w-[560px]">
+                  <thead><tr class="text-xs text-flag-ink/50 text-start">
+                    <th class="font-medium text-start px-2 py-1.5">الطالب</th>
+                    <th class="font-medium px-2">الاختبارات</th>
+                    <th class="font-medium px-2">المعدل</th>
+                    <th class="font-medium px-2">الألعاب</th>
+                    <th class="font-medium px-2">XP</th>
+                    <th class="font-medium px-2">الحضور</th>
+                    <th class="font-medium px-2">آخر نشاط</th>
+                  </tr></thead>
+                  <tbody>
+                    <template x-for="p in progress" :key="p.student_id">
+                      <tr class="border-t border-black/5 text-center">
+                        <td class="px-2 py-2 text-start">
+                          <div class="font-semibold" x-text="p.full_name"></div>
+                          <div class="text-[11px] text-flag-ink/40" dir="ltr" x-text="p.email"></div>
+                        </td>
+                        <td class="px-2 font-mono" x-text="p.tests_30d"></td>
+                        <td class="px-2 font-mono" x-text="p.avg_score_30d === null ? '—' : p.avg_score_30d + '%'"></td>
+                        <td class="px-2 font-mono"><span x-text="p.games_30d"></span><span x-show="p.streak_days > 0" class="text-orange-500 text-[11px]"> 🔥<span x-text="p.streak_days"></span></span></td>
+                        <td class="px-2 font-mono" x-text="p.xp_30d"></td>
+                        <td class="px-2 font-mono" x-text="p.sessions_total ? (p.sessions_attended + '/' + p.sessions_total) : '—'"></td>
+                        <td class="px-2">
+                          <span class="text-xs px-2 py-0.5 rounded-full" :class="isInactive(p) ? 'bg-red-50 text-red-700' : 'bg-emerald-50 text-emerald-700'" x-text="lastSeen(p)"></span>
+                        </td>
+                      </tr>
+                    </template>
+                  </tbody>
+                </table>
+              </div>
+            </div>
             <div class="de-card p-5">
               <div class="flex flex-wrap items-center justify-between gap-2">
                 <div>
@@ -217,6 +259,20 @@ function teacherApp() {
     user: null, authChecked: false, allowed: false, isAdmin: false,
     groups: [], current: null, sessions: [], roster: [], attendance: [], openSession: null,
     teacherName: '', toast: '', _t: null,
+    progress: [], progressErr: '',
+    get inactiveCount() { return this.progress.filter(p => this.isInactive(p)).length; },
+    isInactive(p) { return !p.last_activity || (Date.now() - new Date(p.last_activity).getTime()) > 7 * 864e5; },
+    lastSeen(p) {
+      if (!p.last_activity) return 'لا نشاط';
+      const d = Math.floor((Date.now() - new Date(p.last_activity).getTime()) / 864e5);
+      return d <= 0 ? 'اليوم' : d === 1 ? 'أمس' : 'منذ ' + d + ' أيام';
+    },
+    async loadProgress() {
+      this.progress = []; this.progressErr = '';
+      const { data, error } = await sb.rpc('teacher_progress', { p_group: this.current.id });
+      if (error) { this.progressErr = /teacher_progress|does not exist|schema cache/i.test(error.message || '') ? 'شغّل ملف migration الخاص بالتقدّم في Supabase لتفعيل هذه الميزة.' : 'تعذّر تحميل التقدّم'; return; }
+      this.progress = data || [];
+    },
     newGroup: { name: '', level: '', track: 'de' }, teacherEmail: '', assignEmail: '', enrollEmail: '',
     form: { title: '', starts: '', duration: 60, url: '', notes: '' },
 
@@ -250,7 +306,7 @@ function teacherApp() {
         const { data } = await sb.from('users').select('full_name').eq('id', g.teacher_id).maybeSingle();
         this.teacherName = data ? data.full_name : '';
       }
-      await Promise.all([this.loadSessions(), this.loadRoster()]);
+      await Promise.all([this.loadSessions(), this.loadRoster(), this.loadProgress()]);
     },
 
     async loadSessions() {
