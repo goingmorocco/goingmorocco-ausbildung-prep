@@ -108,6 +108,7 @@ html[dir="ltr"] .ep-pane { direction: ltr; }
 @media (max-width: 899px) { .ep-split { direction: inherit; } }
 
 </style>
+<link rel="stylesheet" href="assets/css/ep-flags.css">
 </head>
 <body class="font-arabic de-paper-bg text-flag-ink antialiased min-h-screen" x-data="dashboardApp()" x-init="init()">
 
@@ -1256,6 +1257,9 @@ html[dir="ltr"] .ep-pane { direction: ltr; }
                             this.loadGameCounts();
                             let rz; window.addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(() => this.railRefresh(), 250); });
                             window.addEventListener('exercise-player-closed', () => this.loadExerciseList());
+                            // pick up newly graded work / new exercises without a reload
+                            setInterval(() => { if (!document.hidden) this.loadExerciseList(); }, 120000);
+                            window.addEventListener('focus', () => this.loadExerciseList());
                         }
                     } catch (e) {
                         console.error(e);
@@ -1341,6 +1345,13 @@ html[dir="ltr"] .ep-pane { direction: ltr; }
                         exId: e.id, key: 'exn' + e.id, kind: 'ex', icon: 'fa-pen-ruler', title: 'تمرين جديد: ' + e.title,
                         message: [e.group_name, e.time_limit_minutes ? e.time_limit_minutes + ' دقيقة' : '', e.due_at ? 'حتى ' + this.formatDate(e.due_at) : ''].filter(Boolean).join(' · ') + ' — اضغط للبدء'
                     }));
+                    // graded by the teacher (last 30 days) -> "your result is ready"
+                    this.exList.filter(e => e.last_status === 'graded' && e.graded_at && e.last_attempt_id && !e.locked
+                            && Date.now() - new Date(e.graded_at).getTime() < 30 * 86400000).forEach(e => out.push({
+                        exId: 'gr:' + e.last_attempt_id + ':' + e.id, key: 'grn' + e.last_attempt_id, kind: 'graded', icon: 'fa-square-check',
+                        title: 'تم تصحيح تمرينك: ' + e.title,
+                        message: 'درجتك ' + (Math.round(Number(e.best_score) * 100) / 100) + ' / ' + e.max_score + ' — اضغط لرؤية النتيجة وملاحظات المعلم'
+                    }));
                     this.homework.filter(h => !h.done && !h.locked).forEach(h => out.push({
                         exId: 'hw' + h.id, key: 'hwn' + h.id, kind: 'hw', hw: h, icon: 'fa-book-bookmark', title: 'واجب جديد: ' + h.title,
                         message: [h.group_name, h.due_at ? 'حتى ' + this.formatDate(h.due_at) : ''].filter(Boolean).join(' · ') + ' — اضغط للبدء'
@@ -1355,6 +1366,7 @@ html[dir="ltr"] .ep-pane { direction: ltr; }
                 },
                 openExercise(id) {
                     this.markExSeen(id);
+                    if (String(id).startsWith('gr:')) { const [, attemptId, exerciseId] = String(id).split(':'); window.dispatchEvent(new CustomEvent('view-exercise-result', { detail: { attemptId, exerciseId } })); return; }
                     if (String(id).startsWith('hw')) { const h = this.homework.find(x => 'hw' + x.id === id); if (h && !h.locked) this.openHomework(h); return; }
                     window.dispatchEvent(new CustomEvent('play-exercise', { detail: { id } }));
                 },
@@ -2140,5 +2152,6 @@ html[dir="ltr"] .ep-pane { direction: ltr; }
         </div>
       </div>
     </div>
+<script src="assets/js/ep-scrolllock.js" defer></script>
 </body>
 </html>
