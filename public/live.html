@@ -87,6 +87,15 @@
 
       <div x-show="loading" class="text-center py-16 text-flag-ink/40"><i class="fas fa-circle-notch fa-spin text-xl"></i></div>
 
+      <div x-show="!loading && otherTracks.length" x-cloak class="de-card p-4 mb-6 border border-flag-red/30 bg-red-50/40">
+        <p class="text-sm font-semibold mb-2"><i class="fas fa-circle-info text-flag-red"></i> لديك حصص مباشرة في لغة أخرى:</p>
+        <div class="flex flex-wrap gap-2">
+          <template x-for="o in otherTracks" :key="o.id">
+            <button @click="switchTrack(o.id)" class="de-btn de-btn-primary text-xs py-2 px-4"><span x-text="o.name"></span> <span class="opacity-80" x-text="'(' + o.n + ')'"></span></button>
+          </template>
+        </div>
+      </div>
+
       <div x-show="!loading && sessions.length === 0" x-cloak class="de-card p-10 text-center">
         <i class="fas fa-calendar-xmark text-3xl text-flag-ink/30 mb-4"></i>
         <h2 class="font-bold mb-1">لا توجد حصص مجدولة</h2>
@@ -152,7 +161,7 @@
 function liveApp() {
   return {
     user: null, authChecked: false, gateStatus: 'ok', isStaff: false,
-    sessions: [], loading: true, joining: null, toast: '', _t: null,
+    sessions: [], allSessions: [], track: 'de', loading: true, joining: null, toast: '', _t: null,
 
     get upcoming() {
       const now = Date.now();
@@ -184,9 +193,21 @@ function liveApp() {
       if (!silent) this.loading = true;
       const { data, error } = await sb.rpc('get_my_class_sessions');
       if (error) { console.error(error); this.say('تعذّر تحميل الحصص'); }
-      else this.sessions = (data || []).filter(s => (s.track || 'de') === epTrack());
+      else {
+        this.allSessions = data || [];
+        this.track = epTrack();
+        this.sessions = this.allSessions.filter(s => (s.track || 'de') === this.track);
+      }
       this.loading = false;
     },
+
+    // sessions the student has in OTHER languages than the one currently selected (never mixed into the list)
+    get otherTracks() {
+      const names = { de: 'الألمانية', en: 'الإنجليزية', fr: 'الفرنسية', es: 'الإسبانية' }, seen = {};
+      this.allSessions.forEach(s => { const t = s.track || 'de'; if (t !== this.track) seen[t] = (seen[t] || 0) + 1; });
+      return Object.keys(seen).map(t => ({ id: t, name: names[t] || t, n: seen[t] }));
+    },
+    switchTrack(t) { epSetTrack(t); this.track = t; this.sessions = this.allSessions.filter(s => (s.track || 'de') === t); },
 
     async join(s) {
       this.joining = s.session_id;
