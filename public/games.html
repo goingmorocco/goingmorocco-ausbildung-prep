@@ -428,6 +428,7 @@ function gamesApp() {
         errText(err) {
             const m = String((err && (err.message || err.details)) || '');
             if (m.includes('free_limit')) return 'وصلت إلى حد 3 جولات مجانية اليوم. عُد غدًا أو فعّل اشتراكك للعب بلا حدود.';
+            if (m.includes('track_not_enrolled')) return 'أضف هذه اللغة إلى حسابك أولًا للعب فيها.';
             if (m.includes('level_locked')) return 'هذا المستوى متاح للمشتركين فقط.';
             if (m.includes('not_enough_content')) return 'لا يوجد محتوى كافٍ لهذا المستوى بعد. جرّب مستوى أو لعبة أخرى.';
             if (m.includes('game_not_for_track')) return 'هذه اللعبة متاحة للألمانية فقط.';

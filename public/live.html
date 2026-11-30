@@ -112,7 +112,8 @@
                   <p x-show="s.notes" class="text-sm text-flag-ink/70 mt-1 whitespace-pre-line" x-text="s.notes"></p>
                 </div>
                 <div class="flex-shrink-0">
-                  <button @click="join(s)" :disabled="!s.joinable || joining === s.session_id"
+                  <button x-show="s.locked" @click="window.location.href='dashboard.html'" class="de-btn text-sm px-6 py-2.5 border border-black/15"><i class="fas fa-lock"></i> <span>اشترك في هذه اللغة للانضمام</span></button>
+                  <button x-show="!s.locked" @click="join(s)" :disabled="!s.joinable || joining === s.session_id"
                           class="de-btn de-btn-primary text-sm px-6 py-2.5 disabled:opacity-40 disabled:cursor-not-allowed">
                     <i class="fas" :class="joining === s.session_id ? 'fa-circle-notch fa-spin' : 'fa-video'"></i>
                     <span x-text="s.joinable ? 'انضم الآن' : 'يفتح قبل 15 دقيقة'"></span>
@@ -202,7 +203,7 @@ function liveApp() {
         this.say(m.includes('too_early') ? 'الحصة لم تفتح بعد'
                : m.includes('session_ended') ? 'انتهت هذه الحصة'
                : m.includes('not_enrolled') ? 'أنت غير مسجّل في هذه المجموعة'
-               : m.includes('membership') ? 'يلزم اشتراك نشط' : 'تعذّر الانضمام، حاول مرة أخرى');
+               : m.includes('membership') ? 'يلزم اشتراك نشط في هذه اللغة' : 'تعذّر الانضمام، حاول مرة أخرى');
         this.load(true);
       } finally { this.joining = null; }
     },

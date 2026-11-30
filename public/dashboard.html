@@ -438,11 +438,11 @@ html[dir="ltr"] .ep-pane { direction: ltr; }
                                     <span x-show="c.late" class="text-[11px] text-red-600 font-semibold ms-auto"><i class="fas fa-triangle-exclamation"></i> <span>متأخر</span></span>
                                     <span x-show="c.done && !c.late" class="text-[11px] text-emerald-700 font-semibold ms-auto"><i class="fas fa-circle-check"></i></span>
                                 </div>
-                                <div class="font-semibold text-sm leading-snug line-clamp-2 min-h-[2.5rem]" x-text="c.title"></div>
+                                <div class="font-semibold text-sm leading-snug line-clamp-2 min-h-[2.5rem]" :class="c.locked ? 'text-flag-ink/40' : ''" x-text="c.title"></div>
                                 <div class="text-xs text-flag-ink/50 mt-1 flex-1" x-text="c.sub"></div>
                                 <div x-show="c.badge" class="text-xs mt-2 font-mono" :class="c.badgeClass" x-text="c.badge"></div>
                                 <div class="mt-3 flex gap-2">
-                                    <button @click="c.act()" class="de-btn de-btn-primary text-xs py-2 px-4 flex-1" x-text="c.cta"></button>
+                                    <button @click="c.act()" class="de-btn de-btn-primary text-xs py-2 px-4 flex-1" :class="c.locked ? 'opacity-80' : ''"><i x-show="c.locked" class="fas fa-lock me-1"></i><span x-text="c.cta"></span></button>
                                     <button x-show="c.act2" @click="c.act2()" class="text-xs px-3 py-2 rounded-full border border-black/15" x-text="c.cta2"></button>
                                 </div>
                             </div>
@@ -1337,11 +1337,11 @@ html[dir="ltr"] .ep-pane { direction: ltr; }
                 seenEx: (() => { try { return JSON.parse(localStorage.getItem('ep_ex_seen') || '[]'); } catch (e) { return []; } })(),
                 exNotifs() {
                     const out = [];
-                    this.exList.filter(e => !e.attempts).forEach(e => out.push({
+                    this.exList.filter(e => !e.attempts && !e.locked).forEach(e => out.push({
                         exId: e.id, key: 'exn' + e.id, kind: 'ex', icon: 'fa-pen-ruler', title: 'تمرين جديد: ' + e.title,
                         message: [e.group_name, e.time_limit_minutes ? e.time_limit_minutes + ' دقيقة' : '', e.due_at ? 'حتى ' + this.formatDate(e.due_at) : ''].filter(Boolean).join(' · ') + ' — اضغط للبدء'
                     }));
-                    this.homework.filter(h => !h.done).forEach(h => out.push({
+                    this.homework.filter(h => !h.done && !h.locked).forEach(h => out.push({
                         exId: 'hw' + h.id, key: 'hwn' + h.id, kind: 'hw', hw: h, icon: 'fa-book-bookmark', title: 'واجب جديد: ' + h.title,
                         message: [h.group_name, h.due_at ? 'حتى ' + this.formatDate(h.due_at) : ''].filter(Boolean).join(' · ') + ' — اضغط للبدء'
                     }));
@@ -1355,7 +1355,7 @@ html[dir="ltr"] .ep-pane { direction: ltr; }
                 },
                 openExercise(id) {
                     this.markExSeen(id);
-                    if (String(id).startsWith('hw')) { const h = this.homework.find(x => 'hw' + x.id === id); if (h) this.openHomework(h); return; }
+                    if (String(id).startsWith('hw')) { const h = this.homework.find(x => 'hw' + x.id === id); if (h && !h.locked) this.openHomework(h); return; }
                     window.dispatchEvent(new CustomEvent('play-exercise', { detail: { id } }));
                 },
                 async loadExerciseList() {
@@ -1379,8 +1379,8 @@ html[dir="ltr"] .ep-pane { direction: ltr; }
                             title: e.title, sub: [e.group_name, mins + e.question_count + ' أسئلة', dueTxt(e.due_at)].filter(Boolean).join(' · '),
                             badge: e.pending_review ? 'بانتظار تصحيح المعلم' : (done && e.best_score != null ? ('أفضل نتيجة: ' + Math.round(e.best_score * 100) / 100 + ' / ' + e.max_score) : ''),
                             badgeClass: e.pending_review ? 'text-amber-700' : 'text-emerald-700',
-                            cta: done ? 'أعد المحاولة' : 'ابدأ',
-                            act: () => window.dispatchEvent(new CustomEvent('play-exercise', { detail: { id: e.id } })),
+                            cta: e.locked ? 'اشترك في اللغة' : (done ? 'أعد المحاولة' : 'ابدأ'), locked: !!e.locked,
+                            act: () => e.locked ? this.openSubscription() : window.dispatchEvent(new CustomEvent('play-exercise', { detail: { id: e.id } })),
                             cta2: 'النتيجة', act2: done && e.last_attempt_id ? () => window.dispatchEvent(new CustomEvent('view-exercise-result', { detail: { attemptId: e.last_attempt_id, exerciseId: e.id } })) : null,
                             sort: done ? 2 : 0
                         });
@@ -1390,7 +1390,7 @@ html[dir="ltr"] .ep-pane { direction: ltr; }
                         out.push({
                             key: 'h' + h.id, kind: 'hw', done: !!h.done, late, color: '#042A97', icon: h.kind === 'test' ? 'fas fa-clipboard-check' : 'fas fa-gamepad', tag: 'واجب',
                             title: h.title, sub: [h.group_name, h.target_count > 1 ? (h.progress + '/' + h.target_count) : '', dueTxt(h.due_at)].filter(Boolean).join(' · '),
-                            badge: '', badgeClass: '', cta: h.done ? 'تم' : 'ابدأ', act: () => { if (!h.done) this.openHomework(h); }, sort: h.done ? 2 : 0
+                            badge: '', badgeClass: '', cta: h.locked ? 'اشترك في اللغة' : (h.done ? 'تم' : 'ابدأ'), locked: !!h.locked, act: () => { if (h.locked) this.openSubscription(); else if (!h.done) this.openHomework(h); }, sort: h.done ? 2 : 0
                         });
                     });
                     const games = [
