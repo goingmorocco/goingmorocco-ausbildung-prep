@@ -140,10 +140,13 @@ html[dir="ltr"] .ep-pane { direction: ltr; }
                 <div class="de-light-bg text-flag-ink shadow-sm border-b border-black/5">
                     <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
                         <div class="flex justify-between h-16 items-center">
-                            <a href="index.html" class="flex items-center gap-3">
-                                <img src="images/europass-academy-logo.png" alt="EuroPass Academy" class="h-10 w-auto">
-                                <span class="font-semibold hidden sm:block">EuroPass <span class="text-flag-red">Academy</span></span>
-                            </a>
+                            <div class="flex items-center gap-3">
+                                <a href="index.html" class="flex items-center gap-3">
+                                    <img src="images/europass-academy-logo.png" alt="EuroPass Academy" class="h-10 w-auto">
+                                    <span class="font-semibold hidden sm:block">EuroPass <span class="text-flag-red">Academy</span></span>
+                                </a>
+                                <span class="de-avatar h-9 w-9 text-xs" :title="user.full_name + ' — ' + user.email" x-text="initials(user.full_name)"></span>
+                            </div>
 
                             <div class="hidden md:flex items-center gap-4">
                                 <div class="relative" x-data="{ open: false }" @click.outside="open = false">
@@ -178,14 +181,6 @@ html[dir="ltr"] .ep-pane { direction: ltr; }
                                 <a href="blog.html" class="text-sm font-medium text-flag-ink/70 hover:text-flag-red transition-colors">
                                     <i class="fas fa-book-open-reader"></i> المدونة
                                 </a>
-                                <div class="flex items-center gap-2">
-                                    <span class="de-avatar h-9 w-9 text-xs" x-text="initials(user.full_name)"></span>
-                                    <div class="leading-tight">
-                                        <div class="text-sm font-medium" x-text="user.full_name"></div>
-                                        <div class="text-xs text-flag-ink/50" x-text="user.email"></div>
-                                    </div>
-                                </div>
-
                                 <span class="de-badge" :class="subscription && subscription.status === 'active' ? 'de-badge-gold' : ''" style="background:rgba(4,42,151,0.1);color:#042A97;border:1px solid rgba(4,42,151,0.3);" x-show="!(subscription && subscription.status === 'active')">
                                     غير مفعّل
                                 </span>
