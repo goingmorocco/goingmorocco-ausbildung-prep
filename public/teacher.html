@@ -424,7 +424,7 @@ function teacherApp() {
     async loadHomework() {
       this.homework = []; this.hwErr = ''; this.openHw = null;
       const { data, error } = await sb.from('homework').select('*').eq('group_id', this.current.id).order('created_at', { ascending: false });
-      if (error) { this.hwErr = /homework|does not exist|schema cache/i.test(error.message || '') ? 'شغّل ملف migration الخاص بالواجبات في Supabase لتفعيل هذه الميزة.' : 'تعذّر تحميل الواجبات'; return; }
+      if (error) { console.error('homework load', error); this.hwErr = 'تعذّر تحميل الواجبات: ' + (error.message || error.code || ''); return; }
       this.homework = data || [];
     },
     async loadHwTests() {
@@ -468,7 +468,7 @@ function teacherApp() {
     async loadProgress() {
       this.progress = []; this.progressErr = '';
       const { data, error } = await sb.rpc('teacher_progress', { p_group: this.current.id });
-      if (error) { this.progressErr = /teacher_progress|does not exist|schema cache/i.test(error.message || '') ? 'شغّل ملف migration الخاص بالتقدّم في Supabase لتفعيل هذه الميزة.' : 'تعذّر تحميل التقدّم'; return; }
+      if (error) { console.error('progress load', error); this.progressErr = 'تعذّر تحميل التقدّم: ' + (error.message || error.code || ''); return; }
       this.progress = data || [];
     },
     newGroup: { name: '', level: '', track: 'de' }, teacherEmail: '', assignEmail: '', enrollEmail: '',
