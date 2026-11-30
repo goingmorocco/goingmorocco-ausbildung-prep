@@ -1253,6 +1253,7 @@ html[dir="ltr"] .ep-pane { direction: ltr; }
                             if (this.isFreeTier) this.loadFreeQuota();
                             this.loadHomework();
                             this.loadExerciseList();
+                            this.loadGameCounts();
                             let rz; window.addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(() => this.railRefresh(), 250); });
                             window.addEventListener('exercise-player-closed', () => this.loadExerciseList());
                         }
@@ -1271,6 +1272,20 @@ html[dir="ltr"] .ep-pane { direction: ltr; }
                 },
                 hwLate(h) { return !h.done && h.due_at && new Date(h.due_at) < new Date(); },
                 exList: [],
+                gameCounts: { words: {}, sentences: {} },
+                async loadGameCounts() {
+                    try {
+                        const { data } = await sb.rpc('game_content_counts', { p_track: this.currentTrack });
+                        const c = { words: {}, sentences: {} };
+                        (data || []).forEach(r => { c[r.kind][r.level] = r.n; });
+                        this.gameCounts = c;
+                    } catch (e) { /* function not installed: keep all games */ this.gameCounts = null; }
+                    this.railRefresh();
+                },
+                gameHasContent(id) {
+                    const c = this.gameCounts; if (!c) return true;
+                    return id === 'sentence_builder' ? Object.values(c.sentences).some(n => n >= 3) : Object.values(c.words).some(n => n >= 5);
+                },
                 railItems: [], _railBase: [], railLoop: false, railHold: false, _railRaf: null, _railPos: 0, _railTouchUntil: 0, _railW: 0, _railN: 0,
                 railRefresh(tries = 0) {
                     // builds the rail (reversed so the first card sits at the right, like the rest of the page); loops when the cards overflow
@@ -1384,7 +1399,7 @@ html[dir="ltr"] .ep-pane { direction: ltr; }
                         ['speed_quiz', 'اختبار السرعة', 'اختر المعنى قبل انتهاء الوقت', 'fas fa-stopwatch', '#0d9488'],
                         ['sentence_builder', 'ترتيب الجمل', 'رتّب الكلمات لجملة صحيحة', 'fas fa-puzzle-piece', '#7c3aed']
                     ];
-                    games.filter(g => g[0] !== 'article_rush' || this.currentTrack === 'de').forEach(g => out.push({
+                    games.filter(g => (g[0] !== 'article_rush' || this.currentTrack === 'de') && this.gameHasContent(g[0])).forEach(g => out.push({
                         key: 'g' + g[0], kind: 'game', done: false, late: false, color: g[4], icon: g[3], tag: 'لعبة', title: g[1], sub: g[2], badge: '', badgeClass: '',
                         cta: 'العب', act: () => { window.location.href = 'games.html'; }, sort: 1
                     }));
@@ -1431,7 +1446,7 @@ html[dir="ltr"] .ep-pane { direction: ltr; }
                     if (this.isFreeTier) this.loadFreeQuota();
                     this.applyTrackToAttempts();
                     this.availableTests = [];
-                    this.railRefresh();
+                    this.loadGameCounts();
                     await this.loadTracksTests();
                 },
 

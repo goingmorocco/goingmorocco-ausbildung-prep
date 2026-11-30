@@ -152,7 +152,7 @@
                     <!-- games -->
                     <div x-show="tab==='games'" class="grid sm:grid-cols-2 gap-4">
                         <template x-for="g in visibleGames" :key="g.id">
-                            <button class="de-card rounded-2xl p-5 text-start flex flex-col gap-2 hover:shadow-lg transition-shadow" @click="start(g.id)" :disabled="loading">
+                            <button class="de-card rounded-2xl p-5 text-start flex flex-col gap-2 hover:shadow-lg transition-shadow" @click="start(g.id)" :disabled="loading || !playable(g.id, lvl)" :class="!playable(g.id, lvl) && 'opacity-50'">
                                 <div class="flex items-center gap-3">
                                     <span class="h-12 w-12 rounded-xl flex items-center justify-center text-xl text-white" :style="'background:'+g.color"><i :class="g.icon"></i></span>
                                     <div class="flex-1">
@@ -162,7 +162,8 @@
                                 </div>
                                 <div class="flex items-center justify-between text-xs text-flag-ink/50 pt-1">
                                     <span><i class="fas fa-medal"></i> الأفضل: <b class="font-mono" x-text="stats.best[g.id+':'+lvl] || '—'"></b></span>
-                                    <span class="text-flag-red font-bold">العب <i class="fas fa-arrow-left"></i></span>
+                                    <span x-show="playable(g.id, lvl)" class="text-flag-red font-bold">العب <i class="fas fa-arrow-left"></i></span>
+                                    <span x-show="!playable(g.id, lvl)" class="text-flag-ink/50">قريبًا لهذا المستوى</span>
                                 </div>
                             </button>
                         </template>
@@ -353,7 +354,16 @@ function gamesApp() {
         get nextLevelXp() { return 40 * this.level * this.level; },
         get levelPct() { const lo = 40 * (this.level - 1) * (this.level - 1); return Math.max(0, Math.min(100, ((this.stats.xp - lo) / (this.nextLevelXp - lo)) * 100)); },
         get cur() { return this.items[this.idx] || null; },
-        get visibleGames() { return GAMES.filter(g => !g.de || this.track === 'de'); },
+        content: { words: {}, sentences: {} },
+        // game_start needs >=5 words (word games) or >=3 sentences (sentence builder) at the chosen level
+        playable(id, l) { const c = this.content; return id === 'sentence_builder' ? (c.sentences[l] || 0) >= 3 : (c.words[l] || 0) >= 5; },
+        hasAnyLevel(id) { return ['A1','A2','B1','B2','C1'].some(l => this.playable(id, l)); },
+        get visibleGames() { return GAMES.filter(g => (!g.de || this.track === 'de') && this.hasAnyLevel(g.id)); },
+        async loadContent() {
+            this.content = { words: {}, sentences: {} };
+            const { data } = await sb.rpc('game_content_counts', { p_track: this.track });
+            (data || []).forEach(r => { this.content[r.kind][r.level] = r.n; });
+        },
         get gameName() { const g = GAMES.find(x => x.id === this.game); return g ? g.name : ''; },
         levelLocked(l) { return !this.stats.paid && l !== 'A1'; },
 
@@ -388,6 +398,7 @@ function gamesApp() {
             const { data, error } = await sb.rpc('game_my_stats', { p_track: this.track });
             if (error) { this.say(this.errText(error)); return; }
             this.stats = Object.assign({ best: {} }, data);
+            await this.loadContent();
             if (this.levelLocked(this.lvl)) this.lvl = 'A1';
         },
         setTrack(id) { this.track = id; epSetTrack(id); this.loadStats(); if (this.tab === 'board') this.loadBoard(); if (this.tab === 'more') this.loadEmbeds(); },
@@ -431,6 +442,7 @@ function gamesApp() {
         // ---------- play ----------
         async start(gameId) {
             if (this.loading) return;
+            if (!this.playable(gameId, this.lvl)) { this.say('لا يوجد محتوى كافٍ لهذه اللعبة في هذا المستوى بعد.'); return; }
             this.loading = true;
             try {
                 const { data, error } = await sb.rpc('game_start', { p_game: gameId, p_track: this.track, p_level: this.lvl, p_lang: window.epLang || 'ar' });
