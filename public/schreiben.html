@@ -92,9 +92,9 @@
   .ep-split.ep-flow { display: block; overflow-y: auto; }
   .ep-split.ep-flow .ep-pane { overflow: visible; }
 }
-/* Always content on the LEFT, answers on the RIGHT, whatever the UI language;
+/* Content (article/audio) on the RIGHT, questions/answers on the LEFT;
    the text inside each pane keeps the page's own direction. */
-.ep-split { direction: ltr; }
+.ep-split { direction: rtl; }
 html[dir="rtl"] .ep-pane { direction: rtl; }
 html[dir="ltr"] .ep-pane { direction: ltr; }
 @media (max-width: 899px) { .ep-split { direction: inherit; } }
@@ -250,7 +250,7 @@ html[dir="ltr"] .ep-pane { direction: ltr; }
                             <section class="ep-pane ep-pane-content" x-show="currentQuestion.sectionPassage || currentQuestion.sectionAudioUrl">
 
                         <div class="de-card rounded-xl p-4 mb-4" x-show="currentQuestion.sectionPassage">
-                            <p class="text-sm text-flag-ink/80 whitespace-pre-line" x-text="currentQuestion.sectionPassage"></p>
+                            <p class="text-sm text-flag-ink/80 whitespace-pre-line" x-text="currentQuestion.sectionPassage" dir="auto"></p>
                         </div>
 
                             </section>
@@ -258,7 +258,7 @@ html[dir="ltr"] .ep-pane { direction: ltr; }
                                 <div class="ep-inner">
 
                         <div class="de-card rounded-xl p-5">
-                            <p class="font-medium text-flag-ink mb-4" x-text="currentQuestion.question_text"></p>
+                            <p class="font-medium text-flag-ink mb-4" x-text="currentQuestion.question_text" dir="auto"></p>
 
                             <div class="mb-4">
                                 <button x-show="!hintsShown[currentQuestion.id]" @click="getHint()" :disabled="hintLoading"
@@ -272,12 +272,12 @@ html[dir="ltr"] .ep-pane { direction: ltr; }
                             </div>
                             <div class="space-y-2">
                                 <template x-for="opt in currentQuestion.answers" :key="opt.id">
-                                    <label class="flex items-center gap-3 p-3 rounded-lg border cursor-pointer transition-colors"
+                                    <label dir="auto" class="flex items-center gap-3 p-3 rounded-lg border cursor-pointer transition-colors"
                                            :class="selectedAnswers[currentQuestion.id] === opt.id ? 'border-flag-red bg-flag-red/5' : 'border-black/10 hover:border-black/20'"
                                            @click="selectedAnswers[currentQuestion.id] = opt.id">
                                         <span class="h-4 w-4 rounded-full border flex-shrink-0"
                                               :class="selectedAnswers[currentQuestion.id] === opt.id ? 'border-flag-red bg-flag-red' : 'border-black/30'"></span>
-                                        <span class="text-sm text-flag-ink" x-text="opt.answer_text"></span>
+                                        <span class="text-sm text-flag-ink" x-text="opt.answer_text" dir="auto"></span>
                                     </label>
                                 </template>
                             </div>
@@ -286,19 +286,20 @@ html[dir="ltr"] .ep-pane { direction: ltr; }
                             </section>
                         </div>
                         <div class="ep-fs-foot">
-                            <button @click="currentQuestionIndex = Math.max(0, currentQuestionIndex - 1)" :disabled="currentQuestionIndex === 0"
-                                    class="de-btn text-sm py-2 px-4 disabled:opacity-40" style="background:#EEEAE0;color:#0F172A;">
-                                <i class="fas fa-arrow-right"></i> السابق
-                            </button>
+                            
                             <button x-show="currentQuestionIndex < gradedItems.length - 1"
                                     @click="currentQuestionIndex = Math.min(gradedItems.length - 1, currentQuestionIndex + 1)"
                                     class="de-btn text-sm py-2 px-4" style="background:#EEEAE0;color:#0F172A;">
-                                التالي <i class="fas fa-arrow-left"></i>
+                                التالي <i class="fas fa-arrow-right"></i>
                             </button>
                             <button @click="(Object.keys(selectedAnswers).length >= gradedItems.length || confirm('لم تجب عن كل الأسئلة بعد. هل تريد الإرسال الآن؟')) && submitPractice()"
                                     :class="currentQuestionIndex === gradedItems.length - 1 ? 'de-btn de-btn-primary' : 'de-btn'"
                                     :style="currentQuestionIndex === gradedItems.length - 1 ? '' : 'background:#fff;color:#0F172A;border:2px solid #0F172A;'"
                                     class="text-sm py-2 px-5"><i class="fas fa-paper-plane"></i> إرسال الإجابات <span class="opacity-70 text-xs" x-text="'(' + Object.keys(selectedAnswers).length + '/' + gradedItems.length + ')'"></span></button>
+                        <button @click="currentQuestionIndex = Math.max(0, currentQuestionIndex - 1)" :disabled="currentQuestionIndex === 0"
+                                    class="de-btn text-sm py-2 px-4 disabled:opacity-40" style="background:#EEEAE0;color:#0F172A;">
+                                <i class="fas fa-arrow-left"></i> السابق
+                            </button>
                         </div>
                     </div>
                 </template>
@@ -356,7 +357,7 @@ html[dir="ltr"] .ep-pane { direction: ltr; }
                             <h4 class="font-semibold text-flag-ink text-sm mb-2">مراجعة الأسئلة</h4>
                             <template x-for="q in testResults.questions_review" :key="q.id">
                                 <div class="de-card rounded-xl p-4" :style="{ borderInlineStartWidth: '4px', borderInlineStartColor: q.is_correct ? '#059669' : '#DC0212' }">
-                                    <p class="text-sm font-medium text-flag-ink mb-2" x-text="q.question_text"></p>
+                                    <p class="text-sm font-medium text-flag-ink mb-2" x-text="q.question_text" dir="auto"></p>
                                     <p class="text-xs text-flag-ink/60">إجابتك: <span x-text="q.selected_answer_text || '—'"></span></p>
                                     <p class="text-xs text-flag-ink/60">الإجابة الصحيحة: <span x-text="q.correct_answer_text"></span></p>
                                     <p class="text-xs text-flag-ink/40 italic mt-1" x-show="q.explanation" x-text="q.explanation"></p>
@@ -412,7 +413,7 @@ html[dir="ltr"] .ep-pane { direction: ltr; }
                                 </span>
                             </div>
                             <p class="text-xs text-flag-ink/50 mb-3" x-show="essayPrompt.instructions" x-text="essayPrompt.instructions"></p>
-                            <p class="text-sm font-medium text-flag-ink whitespace-pre-line" x-text="essayPrompt.prompt"></p>
+                            <p class="text-sm font-medium text-flag-ink whitespace-pre-line" x-text="essayPrompt.prompt" dir="auto"></p>
                         </div>
                             </section>
                             <section class="ep-pane ep-pane-answers">
