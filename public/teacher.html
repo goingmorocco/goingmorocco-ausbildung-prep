@@ -49,6 +49,7 @@
     <script src="https://cdn.jsdelivr.net/npm/dompurify@3.1.6/dist/purify.min.js"></script>
     <script src="assets/js/ep-sanitize.js"></script>
     <script src="assets/js/exercise-editor.js"></script>
+    <script src="assets/js/exercise-grading.js"></script>
     <script defer src="https://unpkg.com/alpinejs@3.x.x/dist/cdn.min.js"></script>
     <style>[x-cloak]{display:none !important;}</style>
 </head>
@@ -268,6 +269,7 @@
                       <span class="block text-sm font-semibold truncate" x-text="e.title"></span>
                       <span class="block text-[11px] text-flag-ink/50"><span x-text="e.is_published ? 'منشور' : 'مسودة'" :class="e.is_published ? 'text-emerald-700' : 'text-amber-700'"></span><span x-show="e.due_at"> · حتى <span x-text="fmt(e.due_at)"></span></span></span>
                     </span>
+                    <button x-show="e.is_published" @click="openResults(e)" class="text-xs px-3 py-1 rounded-full border border-flag-blue/40 text-flag-blue"><i class="fas fa-chart-simple"></i> النتائج</button>
                     <button @click="editExercise(e)" class="text-xs px-3 py-1 rounded-full border border-black/15"><i class="fas fa-pen"></i> تحرير</button>
                     <button @click="removeExercise(e)" class="text-red-600 text-xs"><i class="fas fa-trash"></i></button>
                   </div>
@@ -378,6 +380,110 @@
       </section>
     </div>
   </main>
+
+    <!-- ================= Exercise results & grading ================= -->
+    <div x-data="exerciseGrading()">
+      <div x-show="open" x-cloak class="fixed inset-0 z-[60] bg-black/70 flex items-center justify-center p-2 sm:p-4">
+        <div class="bg-white rounded-2xl w-full max-w-[1300px] h-[94vh] flex flex-col overflow-hidden shadow-2xl">
+          <div class="flex items-center gap-3 px-4 py-3 border-b border-black/10 bg-flag-cream/40">
+            <div class="flex-1 min-w-0">
+              <div class="font-bold truncate" x-text="title"></div>
+              <div class="text-xs text-flag-ink/50"><span x-text="attempts.length"></span> تسليم · <span x-text="pendingCount()"></span> بانتظار التصحيح<span x-show="avgPct() !== null"> · المتوسط <b x-text="avgPct()"></b>٪</span></div>
+            </div>
+            <button @click="open = false" class="h-9 w-9 rounded-full hover:bg-black/5 text-flag-ink/60"><i class="fas fa-xmark text-lg"></i></button>
+          </div>
+          <div x-show="loading" class="flex-1 flex items-center justify-center text-flag-ink/40"><i class="fas fa-circle-notch fa-spin text-2xl"></i></div>
+          <div x-show="!loading" class="flex-1 min-h-0 grid lg:grid-cols-[300px_minmax(0,1fr)]">
+
+            <!-- attempts list -->
+            <div class="border-e border-black/10 overflow-y-auto" :class="sel ? 'hidden lg:block' : 'block'">
+              <div class="flex gap-1 p-2 text-xs">
+                <button @click="filter='all'" class="flex-1 py-1.5 rounded-full border" :class="filter==='all' ? 'bg-flag-black text-white border-flag-black' : 'border-black/15'">الكل</button>
+                <button @click="filter='pending'" class="flex-1 py-1.5 rounded-full border" :class="filter==='pending' ? 'bg-flag-black text-white border-flag-black' : 'border-black/15'">بانتظار التصحيح</button>
+                <button @click="filter='graded'" class="flex-1 py-1.5 rounded-full border" :class="filter==='graded' ? 'bg-flag-black text-white border-flag-black' : 'border-black/15'">مصحّح</button>
+              </div>
+              <p x-show="!shown().length" class="p-6 text-center text-sm text-flag-ink/40">لا توجد تسليمات بعد.</p>
+              <template x-for="a in shown()" :key="a.attempt_id">
+                <button @click="pick(a)" class="w-full text-start px-4 py-3 border-b border-black/5 hover:bg-flag-cream/60" :class="sel && sel.attempt_id===a.attempt_id && 'bg-red-50'">
+                  <div class="flex items-center gap-2">
+                    <span class="flex-1 min-w-0 truncate text-sm font-semibold" x-text="a.full_name || '—'"></span>
+                    <span class="text-[11px] px-2 py-0.5 rounded-full" :class="a.status==='submitted' ? 'bg-amber-100 text-amber-800' : 'bg-emerald-100 text-emerald-800'" x-text="a.status==='submitted' ? 'بانتظار التصحيح' : 'مصحّح'"></span>
+                  </div>
+                  <div class="flex justify-between text-xs text-flag-ink/50 mt-1"><span x-text="when(a.submitted_at)"></span><span dir="ltr" class="font-mono"><span x-text="score(a)"></span> / <span x-text="a.max_score"></span></span></div>
+                </button>
+              </template>
+            </div>
+
+            <!-- one attempt -->
+            <div class="overflow-y-auto p-4 space-y-4 min-w-0" :class="sel ? 'block' : 'hidden lg:block'">
+              <p x-show="!sel" class="text-center text-flag-ink/40 pt-16">اختر تسليمًا من القائمة.</p>
+              <template x-if="sel">
+                <div class="space-y-4">
+                  <div class="flex items-center gap-2">
+                    <button @click="sel=null" class="lg:hidden text-sm px-3 py-1 rounded-full border border-black/15"><i class="fas fa-chevron-right text-xs"></i> القائمة</button>
+                    <div class="font-bold flex-1 min-w-0 truncate" x-text="sel.full_name"></div>
+                    <div dir="ltr" class="font-mono text-lg"><span x-text="sel.status==='graded' ? score(sel) : previewTotal()"></span><span class="text-flag-ink/40"> / <span x-text="sel.max_score"></span></span></div>
+                  </div>
+                  <div x-show="err" class="text-sm bg-red-50 text-red-700 rounded-lg px-3 py-2" x-text="err"></div>
+                  <div x-show="msg" class="text-sm bg-emerald-50 text-emerald-800 rounded-lg px-3 py-2" x-text="msg"></div>
+
+                  <template x-for="(qq, qi) in questions" :key="qq.id">
+                    <div class="rounded-xl border border-black/10 p-3 space-y-2">
+                      <div class="flex items-center gap-2 text-xs text-flag-ink/50">
+                        <span class="h-6 w-6 rounded-full bg-flag-black text-white flex items-center justify-center font-mono" x-text="qi+1"></span>
+                        <span dir="ltr" class="font-mono ms-auto"><span x-text="res(qq.id).manual ? (sel.status==='graded' ? res(qq.id).points : '?') : res(qq.id).points"></span> / <span x-text="qq.points"></span></span>
+                        <i class="fas" x-show="!res(qq.id).manual" :class="res(qq.id).correct ? 'fa-circle-check text-emerald-600' : (res(qq.id).points > 0 ? 'fa-circle-half-stroke text-amber-600' : 'fa-circle-xmark text-red-600')"></i>
+                      </div>
+                      <div class="ep-rich text-sm" x-html="safe(qq.prompt_html)"></div>
+
+                      <div x-show="qq.type==='mcq'" class="space-y-1">
+                        <template x-for="(o, i) in (qq.config.options || [])" :key="i">
+                          <div class="flex items-center gap-2 text-sm rounded-lg px-3 py-1.5 border" :class="optState(qq,i).right ? 'border-emerald-300 bg-emerald-50' : (optState(qq,i).chosen ? 'border-red-300 bg-red-50' : 'border-black/10')">
+                            <i class="fas text-xs w-4" :class="optState(qq,i).chosen ? 'fa-square-check' : 'fa-square text-flag-ink/20'"></i><span x-text="o" dir="auto"></span>
+                            <span x-show="optState(qq,i).right" class="ms-auto text-[11px] text-emerald-700">الصحيح</span>
+                          </div>
+                        </template>
+                      </div>
+                      <div x-show="qq.type==='truefalse'" class="text-sm">إجابة الطالب: <b x-text="tfText(ans(qq.id))"></b> · الصحيح: <b class="text-emerald-700" x-text="tfText(key(qq.id).correct)"></b></div>
+                      <div x-show="qq.type==='blank'" class="space-y-1 text-sm">
+                        <template x-for="b in blankRows(qq)" :key="b.n"><div class="flex flex-wrap gap-x-3"><span class="font-mono text-flag-ink/50">فراغ <span x-text="b.n"></span></span><b dir="auto" x-text="b.given || '—'"></b><span class="text-emerald-700" dir="auto">← <span x-text="b.accepted"></span></span></div></template>
+                      </div>
+                      <div x-show="qq.type==='matching'" class="space-y-1 text-sm">
+                        <template x-for="(m, mi) in matchRows(qq)" :key="mi"><div class="flex flex-wrap items-center gap-2"><span dir="auto" x-text="m.l"></span><span>→</span><b dir="auto" :class="m.ok ? 'text-emerald-700' : 'text-red-700'" x-text="m.given"></b><span x-show="!m.ok" class="text-emerald-700" dir="auto">(<span x-text="m.right"></span>)</span></div></template>
+                      </div>
+
+                      <!-- written answer: the teacher marks it -->
+                      <div x-show="res(qq.id).manual" class="space-y-2">
+                        <div class="rounded-lg bg-flag-cream/60 p-3 text-sm whitespace-pre-wrap" dir="auto" x-text="ans(qq.id) || '(لم يجب)'"></div>
+                        <div x-show="key(qq.id).model" class="text-xs text-flag-ink/60"><b>الإجابة النموذجية / معايير التصحيح:</b> <span dir="auto" x-text="key(qq.id).model"></span></div>
+                        <div x-show="ai(qq.id)" class="rounded-lg border border-violet-200 bg-violet-50 p-2 text-xs space-y-1">
+                          <div class="font-semibold text-violet-800"><i class="fas fa-wand-magic-sparkles"></i> اقتراح الذكاء الاصطناعي (غير نهائي): <span dir="ltr" class="font-mono" x-text="(ai(qq.id) && ai(qq.id).points) + ' / ' + qq.points"></span></div>
+                          <div x-text="ai(qq.id) && ai(qq.id).comment" dir="auto"></div>
+                          <button @click="useAi(qq.id)" class="px-2 py-1 rounded-full border border-violet-300 text-violet-800">استخدم هذا الرقم</button>
+                        </div>
+                        <label class="flex items-center gap-2 text-sm">الدرجة
+                          <input type="number" min="0" :max="qq.points" step="0.5" x-model="scores[qq.id]" class="w-24 px-2 py-1.5 rounded-lg border border-black/20 font-mono" dir="ltr">
+                          <span class="text-flag-ink/50">من <span x-text="qq.points"></span></span></label>
+                      </div>
+                      <div x-show="res(qq.id).explanation" class="text-xs text-flag-ink/50">شرح: <span x-text="res(qq.id).explanation"></span></div>
+                    </div>
+                  </template>
+
+                  <div class="space-y-2 pt-2 border-t border-black/10">
+                    <textarea x-model="feedback" rows="3" placeholder="ملاحظة للطالب (اختياري)" class="w-full px-3 py-2 rounded-lg border border-black/15 text-sm"></textarea>
+                    <div class="flex flex-wrap gap-2">
+                      <button x-show="manualQs().length" @click="suggest()" :disabled="aiBusy" class="px-4 py-2.5 rounded-full border border-violet-300 text-violet-800 text-sm disabled:opacity-50"><i class="fas fa-wand-magic-sparkles"></i> <span x-text="aiBusy ? 'جاري التحليل…' : 'اقتراح بالذكاء الاصطناعي'"></span></button>
+                      <button @click="confirm()" :disabled="saving" class="de-btn de-btn-primary text-sm py-2.5 px-6 flex-1 disabled:opacity-50"><i class="fas fa-check"></i> <span x-text="saving ? 'جاري الحفظ…' : (sel.status==='graded' ? 'تحديث الدرجة' : 'اعتماد الدرجة النهائية')"></span></button>
+                    </div>
+                    <p class="text-[11px] text-flag-ink/40">الذكاء الاصطناعي يقترح فقط؛ لا تُحتسب أي درجة إلا بعد اعتمادك لها.</p>
+                  </div>
+                </div>
+              </template>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
 
     <!-- ================= Exercise editor (full-screen lightbox) ================= -->
     <div x-data="exerciseEditor()">
@@ -571,6 +677,7 @@ function teacherApp() {
       if (error) { console.error('exercises load', error); this.exErr = 'تعذّر تحميل التمارين: ' + (error.message || ''); return; }
       this.exercises = data || [];
     },
+    openResults(e) { window.dispatchEvent(new CustomEvent('open-exercise-results', { detail: { exerciseId: e.id, title: e.title } })); },
     newExercise() { window.dispatchEvent(new CustomEvent('open-exercise-editor', { detail: { groupId: this.current.id } })); },
     editExercise(e) { window.dispatchEvent(new CustomEvent('open-exercise-editor', { detail: { groupId: this.current.id, exerciseId: e.id } })); },
     async removeExercise(e) {
