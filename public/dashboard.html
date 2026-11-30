@@ -443,7 +443,7 @@ html[dir="ltr"] .ep-pane { direction: ltr; }
                                 <div x-show="c.badge" class="text-xs mt-2 font-mono" :class="c.badgeClass" x-text="c.badge"></div>
                                 <div class="mt-3 flex gap-2">
                                     <button @click="c.act()" class="de-btn de-btn-primary text-xs py-2 px-4 flex-1" :class="c.locked ? 'opacity-80' : ''"><i x-show="c.locked" class="fas fa-lock me-1"></i><span x-text="c.cta"></span></button>
-                                    <button x-show="c.act2" @click="c.act2()" class="text-xs px-3 py-2 rounded-full border border-black/15" x-text="c.cta2"></button>
+                                    <button x-show="!!c.act2" @click="c.act2()" class="text-xs px-3 py-2 rounded-full border border-black/15" x-text="c.cta2"></button>
                                 </div>
                             </div>
                         </template>
