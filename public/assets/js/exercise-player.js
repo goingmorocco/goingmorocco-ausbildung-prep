@@ -16,7 +16,7 @@
       open: false, loading: false, submitting: false, err: '',
       stage: 'play',            // 'play' | 'result'
       d: null,                  // exercise_start payload
-      exId: null, qi: 0, answers: {}, left: null, res: null, confirmSubmit: false,
+      exId: null, qi: 0, answers: {}, left: null, res: null, confirmSubmit: false, confirmExit: false,
 
       get q() { return this.d && this.d.questions ? (this.d.questions[this.qi] || null) : null; },
       safe: function (h) { return window.epSanitize ? window.epSanitize(h) : ''; },
@@ -27,17 +27,22 @@
         window.addEventListener('view-exercise-result', function (e) { self.exId = e.detail.exerciseId || null; self.view(e.detail.attemptId); });
       },
 
+      // Leaving an unfinished exercise asks first (in-page dialog: native confirm() is blocked in some in-app browsers).
       close: function () {
-        if (this.stage === 'play' && this.d && !this.res && !confirm('سيُحفظ تقدّمك على هذا الجهاز. هل تريد الخروج؟')) return;
+        if (this.stage === 'play' && this.d && !this.res) { this.confirmExit = true; return; }
+        this.forceClose();
+      },
+      forceClose: function () {
+        this.confirmExit = false; this.confirmSubmit = false;
         this.stopTimer(); this.open = false;
-        window.dispatchEvent(new CustomEvent('exercise-player-closed'));
+        try { window.dispatchEvent(new CustomEvent('exercise-player-closed')); } catch (e) { /* never block closing */ }
       },
 
       // ---- start / resume ----
       play: async function (id) {
         this.exId = id;
         this.open = true; this.loading = true; this.err = ''; this.stage = 'play'; this.res = null; this.d = null;
-        this.qi = 0; this.confirmSubmit = false;
+        this.qi = 0; this.confirmSubmit = false; this.confirmExit = false;
         var r = await sb.rpc('exercise_start', { p_exercise: id });
         this.loading = false;
         if (r.error) { this.err = 'تعذّر فتح التمرين: ' + (r.error.message || ''); return; }
@@ -124,7 +129,16 @@
       submit: async function (auto) {
         if (this.submitting || !this.d) return;
         this.submitting = true; this.err = '';
-        var r = await sb.rpc('exercise_submit', { p_attempt: this.d.attempt_id, p_answers: this.answers });
+        var r;
+        try { r = await sb.rpc('exercise_submit', { p_attempt: this.d.attempt_id, p_answers: this.answers }); }
+        catch (e) { r = { error: { message: String((e && e.message) || e) } }; }
+        // If the answer did reach the server but the reply was lost, recover the stored result instead of showing a failure.
+        if (r.error && !/time_expired/.test(r.error.message || '')) {
+          try {
+            var chk = await sb.rpc('exercise_attempt_result', { p_attempt: this.d.attempt_id });
+            if (!chk.error && chk.data && chk.data.status && chk.data.status !== 'in_progress') r = { data: chk.data, error: null };
+          } catch (e) { /* keep the original error */ }
+        }
         this.submitting = false;
         if (r.error) {
           var m = r.error.message || '';
@@ -133,9 +147,8 @@
         }
         this.stopTimer();
         try { localStorage.removeItem(this.key()); } catch (e) { /* ignore */ }
-        this.res = r.data; this.stage = 'result'; this.confirmSubmit = false;
-        // the submit payload has no title/feedback: merge what we know
-        this.res.title = this.d.title; this.res.auto_submitted = !!auto;
+        this.res = Object.assign({}, r.data, { title: this.d.title, auto_submitted: !!auto });
+        this.stage = 'result'; this.confirmSubmit = false; this.confirmExit = false;
       },
 
       // ---- result helpers ----
