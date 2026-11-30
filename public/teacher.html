@@ -178,6 +178,71 @@
               </div>
             </div>
 
+            <!-- Homework -->
+            <div class="de-card p-5 min-w-0">
+              <h3 class="font-bold mb-3"><i class="fas fa-book-bookmark text-flag-red"></i> الواجبات</h3>
+              <p x-show="hwErr" class="text-sm text-red-700 mb-3" x-text="hwErr"></p>
+              <div class="space-y-2 mb-4">
+                <p x-show="!hwErr && homework.length === 0" class="text-sm text-flag-ink/50">لا توجد واجبات بعد.</p>
+                <template x-for="h in homework" :key="h.id">
+                  <div class="rounded-xl border border-black/10">
+                    <button @click="toggleHw(h)" class="w-full text-start px-3 py-2.5 flex items-center gap-3">
+                      <span class="flex-1 min-w-0">
+                        <span class="block font-semibold text-sm truncate" x-text="h.title"></span>
+                        <span class="block text-xs text-flag-ink/50" x-text="hwDesc(h)"></span>
+                      </span>
+                      <span class="text-xs font-mono" x-show="h.stat" x-text="h.stat ? (h.stat.filter(x => x.done).length + '/' + h.stat.length) : ''"></span>
+                      <i class="fas fa-chevron-down text-[10px] text-flag-ink/40"></i>
+                    </button>
+                    <div x-show="openHw === h.id" x-cloak class="px-3 pb-3 border-t border-black/5">
+                      <template x-for="r in (h.stat || [])" :key="r.student_id">
+                        <div class="flex items-center gap-2 py-1.5 text-sm">
+                          <i class="fas" :class="r.done ? 'fa-circle-check text-emerald-600' : 'fa-circle text-flag-ink/20'"></i>
+                          <span class="flex-1" x-text="r.full_name"></span>
+                          <span class="text-xs font-mono text-flag-ink/50" x-text="r.progress + '/' + r.target_count"></span>
+                        </div>
+                      </template>
+                      <p x-show="h.stat && h.stat.length === 0" class="text-xs text-flag-ink/40 py-2">لا يوجد طلاب في المجموعة.</p>
+                      <button @click="removeHw(h)" class="text-xs text-red-600 mt-2"><i class="fas fa-trash"></i> حذف الواجب</button>
+                    </div>
+                  </div>
+                </template>
+              </div>
+
+              <div class="border-t border-black/10 pt-4 space-y-3">
+                <h4 class="font-semibold text-sm">واجب جديد</h4>
+                <input x-model="hw.title" placeholder="عنوان الواجب" class="w-full px-3 py-2 rounded-lg border border-black/10 text-sm">
+                <input x-model="hw.instructions" placeholder="تعليمات (اختياري)" class="w-full px-3 py-2 rounded-lg border border-black/10 text-sm">
+                <div class="flex gap-2">
+                  <button @click="hw.kind='game'" class="flex-1 py-2 rounded-lg text-sm border" :class="hw.kind==='game' ? 'bg-flag-black text-white border-flag-black' : 'border-black/10'"><i class="fas fa-gamepad"></i> لعبة</button>
+                  <button @click="hw.kind='test'; loadHwTests()" class="flex-1 py-2 rounded-lg text-sm border" :class="hw.kind==='test' ? 'bg-flag-black text-white border-flag-black' : 'border-black/10'"><i class="fas fa-clipboard-list"></i> اختبار</button>
+                </div>
+                <div x-show="hw.kind==='game'" class="grid grid-cols-2 gap-2">
+                  <select x-model="hw.game" class="px-3 py-2 rounded-lg border border-black/10 text-sm bg-white col-span-2">
+                    <option value="speed_quiz">اختبار السرعة</option><option value="word_match">مطابقة الكلمات</option>
+                    <option value="sentence_builder">ترتيب الجمل</option><option value="article_rush">سباق الأدوات (الألمانية)</option>
+                  </select>
+                  <select x-model="hw.track" class="px-3 py-2 rounded-lg border border-black/10 text-sm bg-white">
+                    <option value="de">🇩🇪 الألمانية</option><option value="en">🇬🇧 الإنجليزية</option><option value="fr">🇫🇷 الفرنسية</option><option value="es">🇪🇸 الإسبانية</option>
+                  </select>
+                  <select x-model="hw.level" class="px-3 py-2 rounded-lg border border-black/10 text-sm bg-white font-mono">
+                    <option>A1</option><option>A2</option><option>B1</option><option>B2</option><option>C1</option>
+                  </select>
+                </div>
+                <div x-show="hw.kind==='test'">
+                  <select x-model="hw.test_id" class="w-full px-3 py-2 rounded-lg border border-black/10 text-sm bg-white">
+                    <option value="">— اختر اختبارًا —</option>
+                    <template x-for="t in hwTests" :key="t.id"><option :value="t.id" x-text="(t.level || '') + ' · ' + t.title"></option></template>
+                  </select>
+                </div>
+                <div class="grid grid-cols-2 gap-2 items-center">
+                  <label class="text-xs text-flag-ink/60">عدد المرات <input x-model.number="hw.target_count" type="number" min="1" max="20" class="w-full mt-1 px-3 py-2 rounded-lg border border-black/10 text-sm"></label>
+                  <label class="text-xs text-flag-ink/60">الموعد النهائي <input x-model="hw.due" type="datetime-local" class="w-full mt-1 px-3 py-2 rounded-lg border border-black/10 text-sm"></label>
+                </div>
+                <button @click="createHw()" class="de-btn de-btn-primary text-sm w-full py-2.5">نشر الواجب</button>
+              </div>
+            </div>
+
             <!-- New session -->
             <div class="de-card p-5">
               <h3 class="font-bold mb-3">جدولة حصة</h3>
@@ -260,6 +325,50 @@ function teacherApp() {
     groups: [], current: null, sessions: [], roster: [], attendance: [], openSession: null,
     teacherName: '', toast: '', _t: null,
     progress: [], progressErr: '',
+    homework: [], hwErr: '', openHw: null, hwTests: [],
+    hw: { title: '', instructions: '', kind: 'game', game: 'speed_quiz', track: 'de', level: 'A1', test_id: '', target_count: 1, due: '' },
+    GAME_NAMES: { article_rush: 'سباق الأدوات', word_match: 'مطابقة الكلمات', speed_quiz: 'اختبار السرعة', sentence_builder: 'ترتيب الجمل' },
+    hwDesc(h) {
+      const what = h.kind === 'game' ? (this.GAME_NAMES[h.game] + ' · ' + h.level + ' × ' + h.target_count) : ('اختبار × ' + h.target_count);
+      return what + (h.due_at ? ' · حتى ' + this.fmt(h.due_at) : '');
+    },
+    async loadHomework() {
+      this.homework = []; this.hwErr = ''; this.openHw = null;
+      const { data, error } = await sb.from('homework').select('*').eq('group_id', this.current.id).order('created_at', { ascending: false });
+      if (error) { this.hwErr = /homework|does not exist|schema cache/i.test(error.message || '') ? 'شغّل ملف migration الخاص بالواجبات في Supabase لتفعيل هذه الميزة.' : 'تعذّر تحميل الواجبات'; return; }
+      this.homework = data || [];
+    },
+    async loadHwTests() {
+      if (this.hwTests.length) return;
+      const { data } = await sb.from('tests').select('id,title,level').eq('is_active', true).order('level').order('title');
+      this.hwTests = data || [];
+    },
+    async toggleHw(h) {
+      if (this.openHw === h.id) { this.openHw = null; return; }
+      this.openHw = h.id;
+      const { data, error } = await sb.rpc('homework_status', { p_homework: h.id });
+      if (error) return this.fail(error, 'تعذّر تحميل الحالة');
+      h.stat = data || [];
+    },
+    async createHw() {
+      const f = this.hw;
+      if (!f.title.trim()) return this.say('أدخل عنوان الواجب');
+      if (f.kind === 'test' && !f.test_id) return this.say('اختر اختبارًا');
+      if (f.kind === 'game' && f.game === 'article_rush' && f.track !== 'de') return this.say('سباق الأدوات متاح للألمانية فقط');
+      const row = { group_id: this.current.id, title: f.title.trim(), instructions: f.instructions.trim() || null, kind: f.kind,
+        target_count: Math.min(20, Math.max(1, f.target_count || 1)), due_at: f.due ? new Date(f.due).toISOString() : null, created_by: this.user.id };
+      if (f.kind === 'test') row.test_id = f.test_id; else { row.game = f.game; row.track = f.track; row.level = f.level; }
+      const { error } = await sb.from('homework').insert(row);
+      if (error) return this.fail(error, 'تعذّر نشر الواجب');
+      this.hw = { title: '', instructions: '', kind: f.kind, game: f.game, track: f.track, level: f.level, test_id: '', target_count: 1, due: '' };
+      this.say('تم نشر الواجب'); this.loadHomework();
+    },
+    async removeHw(h) {
+      if (!confirm('حذف هذا الواجب؟')) return;
+      const { error } = await sb.from('homework').delete().eq('id', h.id);
+      if (error) return this.fail(error, 'تعذّر الحذف');
+      this.loadHomework();
+    },
     get inactiveCount() { return this.progress.filter(p => this.isInactive(p)).length; },
     isInactive(p) { return !p.last_activity || (Date.now() - new Date(p.last_activity).getTime()) > 7 * 864e5; },
     lastSeen(p) {
@@ -306,7 +415,7 @@ function teacherApp() {
         const { data } = await sb.from('users').select('full_name').eq('id', g.teacher_id).maybeSingle();
         this.teacherName = data ? data.full_name : '';
       }
-      await Promise.all([this.loadSessions(), this.loadRoster(), this.loadProgress()]);
+      await Promise.all([this.loadSessions(), this.loadRoster(), this.loadProgress(), this.loadHomework()]);
     },
 
     async loadSessions() {
