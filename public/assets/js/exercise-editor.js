@@ -11,24 +11,7 @@
 (function () {
   'use strict';
 
-  // ---- sanitising rich text: keep formatting + images, allow ONLY YouTube iframes ----
-  var YT = /^https:\/\/(www\.)?(youtube\.com|youtube-nocookie\.com)\/embed\/[A-Za-z0-9_-]{6,}/;
-  window.epSanitize = function (html) {
-    if (!html) return '';
-    if (!window.DOMPurify) return String(html).replace(/<[^>]*>/g, '');
-    var clean = window.DOMPurify.sanitize(String(html), {
-      ADD_TAGS: ['iframe'], ADD_ATTR: ['allowfullscreen', 'frameborder', 'allow', 'target'],
-      FORBID_TAGS: ['style', 'script', 'form', 'object', 'embed']
-    });
-    var tpl = document.createElement('template');
-    tpl.innerHTML = clean;
-    tpl.content.querySelectorAll('iframe').forEach(function (f) {
-      if (!YT.test(f.getAttribute('src') || '')) f.remove();
-      else { f.setAttribute('loading', 'lazy'); f.setAttribute('referrerpolicy', 'no-referrer'); }
-    });
-    tpl.content.querySelectorAll('a').forEach(function (a) { a.setAttribute('rel', 'noopener noreferrer'); a.setAttribute('target', '_blank'); });
-    return tpl.innerHTML;
-  };
+  // window.epSanitize comes from ep-sanitize.js (shared with the student screens)
 
   var TYPES = [
     { id: 'mcq',       icon: 'fa-list-check',    name: 'اختيار من متعدد' },

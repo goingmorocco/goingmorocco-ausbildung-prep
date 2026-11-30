@@ -48,6 +48,9 @@
 
     <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
 
+    <script src="https://cdn.jsdelivr.net/npm/dompurify@3.1.6/dist/purify.min.js"></script>
+    <script src="assets/js/ep-sanitize.js"></script>
+    <script src="assets/js/exercise-player.js"></script>
     <script defer src="https://unpkg.com/alpinejs@3.x.x/dist/cdn.min.js"></script>
     <style>[x-cloak]{display:none !important;}</style>
 <style id="ep-fs-css">
@@ -302,29 +305,6 @@ html[dir="ltr"] .ep-pane { direction: ltr; }
                     </div>
                 </div>
 
-                <!-- Homework -->
-                <div x-show="homework.length" x-cloak class="de-card rounded-2xl p-5 mb-8">
-                    <h3 class="font-bold mb-3"><i class="fas fa-book-bookmark text-flag-red"></i> <span>الواجبات</span>
-                        <span class="text-xs font-normal text-flag-ink/40">(<span x-text="homework.filter(h => !h.done).length"></span> <span>متبقية</span>)</span></h3>
-                    <div class="space-y-2">
-                        <template x-for="h in homework" :key="h.id">
-                            <div class="flex items-center gap-3 rounded-xl border border-black/10 px-3 py-2.5" :class="h.done && 'opacity-60'">
-                                <i class="fas text-lg" :class="h.done ? 'fa-circle-check text-emerald-600' : (hwLate(h) ? 'fa-triangle-exclamation text-red-600' : 'fa-circle text-flag-ink/20')"></i>
-                                <div class="flex-1 min-w-0">
-                                    <div class="font-semibold text-sm truncate" x-text="h.title"></div>
-                                    <div class="text-xs text-flag-ink/50">
-                                        <span x-text="h.group_name"></span>
-                                        <span x-show="h.target_count > 1"> · <span x-text="h.progress + '/' + h.target_count"></span></span>
-                                        <span x-show="h.due_at" :class="hwLate(h) && 'text-red-600'"> · <span>حتى</span> <span x-text="formatDate(h.due_at)"></span></span>
-                                    </div>
-                                    <div x-show="h.instructions" class="text-xs text-flag-ink/60 mt-0.5" x-text="h.instructions"></div>
-                                </div>
-                                <button x-show="!h.done" @click="openHomework(h)" class="de-btn de-btn-primary text-xs py-2 px-4">ابدأ</button>
-                            </div>
-                        </template>
-                    </div>
-                </div>
-
                 <!-- Stats -->
                 <div class="grid sm:grid-cols-3 gap-4 mb-8">
                     <div class="de-card rounded-2xl p-5">
@@ -425,6 +405,37 @@ html[dir="ltr"] .ep-pane { direction: ltr; }
                     <button @click="showUpgradePrompt = true" class="de-btn de-btn-primary text-sm py-2.5 px-5 flex-shrink-0">
                         <i class="fas fa-arrow-up"></i> اشترك الآن
                     </button>
+                </div>
+
+                <!-- Quick-action carousel: assignments (homework + exercises) and games -->
+                <div x-show="carousel().length" x-cloak class="mb-8">
+                    <div class="flex items-center justify-between mb-3">
+                        <h2 class="text-lg font-bold text-flag-ink"><i class="fas fa-bullseye text-flag-red me-2"></i> <span>مهامك وألعابك</span>
+                            <span x-show="todoCount()" class="text-xs font-normal text-flag-ink/50">(<span x-text="todoCount()"></span> <span>متبقية</span>)</span></h2>
+                        <div class="hidden sm:flex gap-2">
+                            <button @click="$refs.rail.scrollBy({left:-320,behavior:'smooth'})" class="h-8 w-8 rounded-full border border-black/15 hover:bg-white" aria-label="prev"><i class="fas fa-chevron-left text-xs"></i></button>
+                            <button @click="$refs.rail.scrollBy({left:320,behavior:'smooth'})" class="h-8 w-8 rounded-full border border-black/15 hover:bg-white" aria-label="next"><i class="fas fa-chevron-right text-xs"></i></button>
+                        </div>
+                    </div>
+                    <div x-ref="rail" class="flex gap-3 overflow-x-auto snap-x snap-mandatory pb-2 -mx-1 px-1" style="scrollbar-width:thin">
+                        <template x-for="c in carousel()" :key="c.key">
+                            <div class="snap-start shrink-0 w-[260px] de-card rounded-2xl p-4 flex flex-col" :class="c.done && 'opacity-70'">
+                                <div class="flex items-center gap-2 mb-2">
+                                    <span class="h-9 w-9 rounded-xl flex items-center justify-center text-white text-sm" :style="'background:' + c.color"><i :class="c.icon"></i></span>
+                                    <span class="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-flag-cream text-flag-ink/70" x-text="c.tag"></span>
+                                    <span x-show="c.late" class="text-[11px] text-red-600 font-semibold ms-auto"><i class="fas fa-triangle-exclamation"></i> <span>متأخر</span></span>
+                                    <span x-show="c.done && !c.late" class="text-[11px] text-emerald-700 font-semibold ms-auto"><i class="fas fa-circle-check"></i></span>
+                                </div>
+                                <div class="font-semibold text-sm leading-snug line-clamp-2 min-h-[2.5rem]" x-text="c.title"></div>
+                                <div class="text-xs text-flag-ink/50 mt-1 flex-1" x-text="c.sub"></div>
+                                <div x-show="c.badge" class="text-xs mt-2 font-mono" :class="c.badgeClass" x-text="c.badge"></div>
+                                <div class="mt-3 flex gap-2">
+                                    <button @click="c.act()" class="de-btn de-btn-primary text-xs py-2 px-4 flex-1" x-text="c.cta"></button>
+                                    <button x-show="c.act2" @click="c.act2()" class="text-xs px-3 py-2 rounded-full border border-black/15" x-text="c.cta2"></button>
+                                </div>
+                            </div>
+                        </template>
+                    </div>
                 </div>
 
                 <!-- Quick drills -->
@@ -1228,6 +1239,8 @@ html[dir="ltr"] .ep-pane { direction: ltr; }
                             this.loadDashboardData();
                             if (this.isFreeTier) this.loadFreeQuota();
                             this.loadHomework();
+                            this.loadExerciseList();
+                            window.addEventListener('exercise-player-closed', () => this.loadExerciseList());
                         }
                     } catch (e) {
                         console.error(e);
@@ -1243,6 +1256,52 @@ html[dir="ltr"] .ep-pane { direction: ltr; }
                     } catch (e) { /* migration not installed yet: no homework card */ }
                 },
                 hwLate(h) { return !h.done && h.due_at && new Date(h.due_at) < new Date(); },
+                exList: [],
+                async loadExerciseList() {
+                    try {
+                        const { data, error } = await sb.rpc('exercise_my_list');
+                        if (!error) this.exList = data || [];
+                    } catch (e) { /* migration not installed yet */ }
+                },
+                todoCount() { return this.homework.filter(h => !h.done).length + this.exList.filter(e => !e.attempts).length; },
+                carousel() {
+                    const out = [];
+                    const dueTxt = (d) => d ? ('حتى ' + this.formatDate(d)) : '';
+                    this.exList.forEach(e => {
+                        const done = e.attempts > 0;
+                        const late = !done && e.due_at && new Date(e.due_at) < new Date();
+                        const mins = e.time_limit_minutes ? (e.time_limit_minutes + ' د · ') : '';
+                        out.push({
+                            key: 'e' + e.id, kind: 'ex', done, late, color: '#DC0212', icon: 'fas fa-pen-ruler', tag: 'تمرين',
+                            title: e.title, sub: [e.group_name, mins + e.question_count + ' أسئلة', dueTxt(e.due_at)].filter(Boolean).join(' · '),
+                            badge: e.pending_review ? 'بانتظار تصحيح المعلم' : (done && e.best_score != null ? ('أفضل نتيجة: ' + Math.round(e.best_score * 100) / 100 + ' / ' + e.max_score) : ''),
+                            badgeClass: e.pending_review ? 'text-amber-700' : 'text-emerald-700',
+                            cta: done ? 'أعد المحاولة' : 'ابدأ',
+                            act: () => window.dispatchEvent(new CustomEvent('play-exercise', { detail: { id: e.id } })),
+                            cta2: 'النتيجة', act2: done && e.last_attempt_id ? () => window.dispatchEvent(new CustomEvent('view-exercise-result', { detail: { attemptId: e.last_attempt_id, exerciseId: e.id } })) : null,
+                            sort: done ? 2 : 0
+                        });
+                    });
+                    this.homework.forEach(h => {
+                        const late = this.hwLate(h);
+                        out.push({
+                            key: 'h' + h.id, kind: 'hw', done: !!h.done, late, color: '#042A97', icon: h.kind === 'test' ? 'fas fa-clipboard-check' : 'fas fa-gamepad', tag: 'واجب',
+                            title: h.title, sub: [h.group_name, h.target_count > 1 ? (h.progress + '/' + h.target_count) : '', dueTxt(h.due_at)].filter(Boolean).join(' · '),
+                            badge: '', badgeClass: '', cta: h.done ? 'تم' : 'ابدأ', act: () => { if (!h.done) this.openHomework(h); }, sort: h.done ? 2 : 0
+                        });
+                    });
+                    const games = [
+                        ['article_rush', 'سباق الأدوات', 'der / die / das بسرعة', 'fas fa-bolt', '#DC0212'],
+                        ['word_match', 'مطابقة الكلمات', 'صِل كل كلمة بمعناها', 'fas fa-link', '#042A97'],
+                        ['speed_quiz', 'اختبار السرعة', 'اختر المعنى قبل انتهاء الوقت', 'fas fa-stopwatch', '#0d9488'],
+                        ['sentence_builder', 'ترتيب الجمل', 'رتّب الكلمات لجملة صحيحة', 'fas fa-puzzle-piece', '#7c3aed']
+                    ];
+                    games.forEach(g => out.push({
+                        key: 'g' + g[0], kind: 'game', done: false, late: false, color: g[4], icon: g[3], tag: 'لعبة', title: g[1], sub: g[2], badge: '', badgeClass: '',
+                        cta: 'العب', act: () => { window.location.href = 'games.html'; }, sort: 1
+                    }));
+                    return out.sort((a, b) => (a.sort - b.sort));
+                },
                 openHomework(h) {
                     if (h.kind === 'test') { this.startTest({ id: h.test_id }); return; }
                     window.location.href = 'games.html?game=' + encodeURIComponent(h.game) + '&track=' + encodeURIComponent(h.track) + '&level=' + encodeURIComponent(h.level);
@@ -1830,5 +1889,124 @@ html[dir="ltr"] .ep-pane { direction: ltr; }
             };
         }
     </script>
+
+    <!-- Exercise player (teacher exercises) -->
+    <div x-data="exercisePlayer()" x-init="init()">
+      <div x-show="open" x-cloak class="fixed inset-0 z-[70] bg-black/70 flex items-end sm:items-center justify-center sm:p-4" @keydown.escape.window="open && close()">
+        <div class="relative bg-white w-full sm:max-w-3xl h-[100dvh] sm:h-[92vh] sm:rounded-2xl flex flex-col overflow-hidden shadow-2xl">
+          <div class="flex items-center gap-3 px-4 py-3 border-b border-black/10 bg-flag-cream/40">
+            <span class="font-bold flex-1 min-w-0 truncate" x-text="(d && d.title) || (res && res.title) || ''"></span>
+            <span x-show="left !== null && stage==='play'" class="font-mono text-sm px-3 py-1 rounded-full" :class="left < 60 ? 'bg-red-100 text-red-700' : 'bg-white border border-black/10'"><i class="fas fa-clock"></i> <span x-text="clock()"></span></span>
+            <button @click="close()" class="h-9 w-9 rounded-full hover:bg-black/5 text-flag-ink/60" aria-label="close"><i class="fas fa-xmark text-lg"></i></button>
+          </div>
+          <div x-show="err" x-cloak class="px-4 py-2 text-sm bg-red-50 text-red-700" x-text="err"></div>
+          <div x-show="loading" class="flex-1 flex items-center justify-center text-flag-ink/40"><i class="fas fa-circle-notch fa-spin text-2xl"></i></div>
+
+          <!-- ANSWERING -->
+          <template x-if="!loading && stage==='play' && d">
+            <div class="flex-1 min-h-0 flex flex-col">
+              <div class="px-4 pt-3 flex flex-wrap gap-1.5">
+                <template x-for="(it, i) in d.questions" :key="it.id">
+                  <button @click="go(i)" class="h-8 w-8 rounded-full text-xs font-mono border" :class="i===qi ? 'bg-flag-black text-white border-flag-black' : (answered(it) ? 'bg-emerald-100 border-emerald-300' : 'border-black/15')" x-text="i+1"></button>
+                </template>
+              </div>
+              <div class="flex-1 overflow-y-auto p-4 space-y-4">
+                <div x-show="qi===0 && d.instructions_html" class="ep-rich text-sm rounded-xl bg-flag-cream/60 p-3" x-html="safe(d.instructions_html)"></div>
+                <template x-if="q">
+                  <div class="space-y-4">
+                    <div class="flex justify-between text-xs text-flag-ink/50"><span>السؤال <span x-text="qi+1"></span> / <span x-text="d.questions.length"></span></span><span><span x-text="q.points"></span> نقطة</span></div>
+                    <div class="ep-rich leading-relaxed" x-html="safe(q.prompt_html)"></div>
+
+                    <div x-show="q.type==='mcq'" class="space-y-2">
+                      <p x-show="q.config.multiple" class="text-xs text-flag-ink/50">اختر كل الإجابات الصحيحة</p>
+                      <template x-for="(o, i) in (q.config.options || [])" :key="i">
+                        <button @click="toggleOpt(i)" class="w-full text-start flex items-center gap-3 rounded-xl border px-4 py-3 text-sm" :class="isOpt(i) ? 'border-flag-blue bg-blue-50' : 'border-black/15 hover:bg-flag-cream/50'">
+                          <span class="h-5 w-5 border flex items-center justify-center shrink-0" :class="[q.config.multiple ? 'rounded' : 'rounded-full', isOpt(i) ? 'bg-flag-blue border-flag-blue text-white' : 'border-black/30']"><i x-show="isOpt(i)" class="fas fa-check text-[10px]"></i></span>
+                          <span x-text="o" dir="auto"></span>
+                        </button>
+                      </template>
+                    </div>
+
+                    <div x-show="q.type==='truefalse'" class="grid grid-cols-2 gap-3">
+                      <button @click="setTF(true)" class="py-4 rounded-xl border font-semibold" :class="answers[q.id]===true ? 'bg-flag-blue text-white border-flag-blue' : 'border-black/15'">صح</button>
+                      <button @click="setTF(false)" class="py-4 rounded-xl border font-semibold" :class="answers[q.id]===false ? 'bg-flag-blue text-white border-flag-blue' : 'border-black/15'">خطأ</button>
+                    </div>
+
+                    <div x-show="q.type==='blank'" class="space-y-2">
+                      <template x-for="(v, i) in (answers[q.id] || [])" :key="i">
+                        <div class="flex items-center gap-2"><span class="text-xs font-mono text-flag-ink/50 w-14">فراغ <span x-text="i+1"></span></span>
+                          <input :value="v" @input="setBlank(i, $event.target.value)" dir="auto" autocomplete="off" class="flex-1 px-3 py-2.5 rounded-lg border border-black/15"></div>
+                      </template>
+                    </div>
+
+                    <div x-show="q.type==='matching'" class="space-y-2">
+                      <template x-for="(l, i) in (q.config.lefts || [])" :key="i">
+                        <div class="flex items-center gap-2">
+                          <span class="flex-1 min-w-0 rounded-lg bg-flag-cream/60 px-3 py-2.5 text-sm" dir="auto" x-text="l"></span>
+                          <i class="fas fa-arrows-left-right text-flag-ink/30"></i>
+                          <select @change="setMatch(i, $event.target.value)" class="flex-1 min-w-0 px-2 py-2.5 rounded-lg border border-black/15 text-sm bg-white" dir="auto">
+                            <option value="-1" :selected="answers[q.id]?.[i] < 0">— اختر —</option>
+                            <template x-for="(r, ri) in (q.config.rights || [])" :key="ri"><option :value="ri" :selected="answers[q.id]?.[i] === ri" x-text="r"></option></template>
+                          </select>
+                        </div>
+                      </template>
+                    </div>
+
+                    <textarea x-show="q.type==='short' || q.type==='long'" :value="answers[q.id]" @input="setText($event.target.value)" :rows="q.type==='long' ? 9 : 3" dir="auto" placeholder="اكتب إجابتك هنا…" class="w-full px-3 py-2.5 rounded-lg border border-black/15"></textarea>
+                  </div>
+                </template>
+              </div>
+
+              <div class="border-t border-black/10 p-3 flex items-center gap-2">
+                <button @click="go(qi-1)" :disabled="qi===0" class="px-4 py-2.5 rounded-full border border-black/15 text-sm disabled:opacity-30"><i class="fas fa-chevron-right text-xs"></i> السابق</button>
+                <div class="flex-1"></div>
+                <button x-show="qi < d.questions.length-1" @click="go(qi+1)" class="de-btn de-btn-primary text-sm py-2.5 px-6">التالي <i class="fas fa-chevron-left text-xs"></i></button>
+                <button x-show="qi === d.questions.length-1" @click="askSubmit()" class="de-btn de-btn-primary text-sm py-2.5 px-6"><i class="fas fa-paper-plane"></i> تسليم</button>
+              </div>
+
+              <div x-show="confirmSubmit" x-cloak class="absolute inset-0 bg-black/50 flex items-center justify-center p-4">
+                <div class="bg-white rounded-2xl p-5 max-w-sm w-full space-y-3 text-center">
+                  <div class="font-bold">تسليم التمرين؟</div>
+                  <p class="text-sm text-flag-ink/60"><span x-show="unansweredCount()">لديك <b x-text="unansweredCount()"></b> سؤال بلا إجابة. </span>لن تتمكن من تعديل هذه المحاولة بعد التسليم (يمكنك إعادة التمرين لاحقًا).</p>
+                  <div class="flex gap-2">
+                    <button @click="confirmSubmit=false" class="flex-1 py-2.5 rounded-full border border-black/15 text-sm">رجوع</button>
+                    <button @click="submit(false)" :disabled="submitting" class="flex-1 de-btn de-btn-primary text-sm py-2.5 disabled:opacity-50" x-text="submitting ? 'جاري التسليم…' : 'تسليم'"></button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </template>
+
+          <!-- RESULT -->
+          <template x-if="!loading && stage==='result' && res">
+            <div class="flex-1 overflow-y-auto p-5 space-y-5">
+              <div class="text-center space-y-1">
+                <div x-show="res.auto_submitted" class="text-xs text-amber-700">انتهى الوقت وتم التسليم تلقائيًا</div>
+                <div dir="ltr" class="text-5xl font-bold font-mono" :class="pending() ? 'text-flag-ink/40' : (pct() >= 50 ? 'text-emerald-600' : 'text-red-600')"><span x-text="shownScore()"></span><span class="text-xl text-flag-ink/40"> / <span x-text="res.max_score"></span></span></div>
+                <div x-show="pending()" class="text-sm text-amber-700"><i class="fas fa-hourglass-half"></i> هذه الدرجة مؤقتة (الأسئلة الآلية فقط). سيؤكد المعلم درجتك النهائية بعد تصحيح الأسئلة المكتوبة.</div>
+                <div x-show="!pending()" class="text-sm text-flag-ink/60"><span x-text="pct()"></span>٪</div>
+              </div>
+              <div x-show="res.teacher_feedback" class="rounded-xl bg-blue-50 border border-blue-100 p-3 text-sm"><div class="text-xs text-flag-ink/50 mb-1">ملاحظة المعلم</div><div x-text="res.teacher_feedback" dir="auto"></div></div>
+              <div class="space-y-2">
+                <template x-for="(r, i) in (res.results || [])" :key="r.id">
+                  <div class="rounded-xl border border-black/10 p-3 text-sm">
+                    <div class="flex items-start gap-2">
+                      <i class="fas mt-0.5" :class="r.manual ? 'fa-hourglass-half text-amber-600' : (r.correct ? 'fa-circle-check text-emerald-600' : (r.points > 0 ? 'fa-circle-half-stroke text-amber-600' : 'fa-circle-xmark text-red-600'))"></i>
+                      <div class="flex-1 min-w-0"><div class="truncate" x-text="qText(r.id, i)" dir="auto"></div>
+                        <div x-show="r.explanation" class="text-xs text-flag-ink/60 mt-1" x-text="r.explanation" dir="auto"></div></div>
+                      <span dir="ltr" class="font-mono text-xs text-flag-ink/60 shrink-0"><span x-text="r.manual && pending() ? '—' : r.points"></span> / <span x-text="r.max"></span></span>
+                    </div>
+                  </div>
+                </template>
+              </div>
+              <div class="flex gap-2 pt-2">
+                <button @click="close()" class="flex-1 py-3 rounded-full border border-black/15 text-sm">إغلاق</button>
+                <button x-show="exId" @click="retake()" class="flex-1 de-btn de-btn-primary text-sm py-3"><i class="fas fa-rotate-right"></i> أعد المحاولة</button>
+              </div>
+            </div>
+          </template>
+        </div>
+      </div>
+    </div>
 </body>
 </html>
