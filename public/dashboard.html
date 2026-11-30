@@ -215,7 +215,7 @@ html[dir="ltr"] .ep-pane { direction: ltr; }
                                         <template x-for="n in exNotifs()" :key="n.key">
                                             <button @click="openExercise(n.exId); open = false" class="block w-full text-start px-4 py-3 border-b border-black/5 bg-red-50/60 hover:bg-red-50 transition-colors">
                                                 <div class="flex items-center gap-2 mb-1">
-                                                    <i class="fas fa-pen-ruler text-flag-red text-xs"></i>
+                                                    <i class="fas text-flag-red text-xs" :class="n.icon"></i>
                                                     <span class="text-sm font-semibold text-flag-ink truncate" x-text="n.title"></span>
                                                 </div>
                                                 <p class="text-xs text-flag-ink/60 line-clamp-2" x-text="n.message"></p>
@@ -1236,8 +1236,9 @@ html[dir="ltr"] .ep-pane { direction: ltr; }
                     }
                     try {
                         const profile = await sbGetProfile(session.user.id);
-                        if (profile.role === 'admin') {
-                            window.location.href = 'admin.html';
+                        if (profile.role === 'admin' || profile.role === 'teacher') {
+                            // replace() so the browser's Back button doesn't bounce staff through this page again
+                            window.location.replace(profile.role === 'admin' ? 'admin.html' : 'teacher.html');
                             return;
                         }
                         this.user = profile;
@@ -1320,10 +1321,16 @@ html[dir="ltr"] .ep-pane { direction: ltr; }
                 // ---- clickable exercise notifications (bell + pop-up) ----
                 seenEx: (() => { try { return JSON.parse(localStorage.getItem('ep_ex_seen') || '[]'); } catch (e) { return []; } })(),
                 exNotifs() {
-                    return this.exList.filter(e => !e.attempts).map(e => ({
-                        exId: e.id, key: 'exn' + e.id, title: 'تمرين جديد: ' + e.title,
+                    const out = [];
+                    this.exList.filter(e => !e.attempts).forEach(e => out.push({
+                        exId: e.id, key: 'exn' + e.id, kind: 'ex', icon: 'fa-pen-ruler', title: 'تمرين جديد: ' + e.title,
                         message: [e.group_name, e.time_limit_minutes ? e.time_limit_minutes + ' دقيقة' : '', e.due_at ? 'حتى ' + this.formatDate(e.due_at) : ''].filter(Boolean).join(' · ') + ' — اضغط للبدء'
                     }));
+                    this.homework.filter(h => !h.done).forEach(h => out.push({
+                        exId: 'hw' + h.id, key: 'hwn' + h.id, kind: 'hw', hw: h, icon: 'fa-book-bookmark', title: 'واجب جديد: ' + h.title,
+                        message: [h.group_name, h.due_at ? 'حتى ' + this.formatDate(h.due_at) : ''].filter(Boolean).join(' · ') + ' — اضغط للبدء'
+                    }));
+                    return out;
                 },
                 exUnseen() { return this.exNotifs().filter(n => !this.seenEx.includes(n.exId)); },
                 markExSeen(id) {
@@ -1331,7 +1338,11 @@ html[dir="ltr"] .ep-pane { direction: ltr; }
                     this.seenEx = Array.from(new Set(this.seenEx.concat(ids)));
                     try { localStorage.setItem('ep_ex_seen', JSON.stringify(this.seenEx.slice(-200))); } catch (e) { /* private mode */ }
                 },
-                openExercise(id) { this.markExSeen(id); window.dispatchEvent(new CustomEvent('play-exercise', { detail: { id } })); },
+                openExercise(id) {
+                    this.markExSeen(id);
+                    if (String(id).startsWith('hw')) { const h = this.homework.find(x => 'hw' + x.id === id); if (h) this.openHomework(h); return; }
+                    window.dispatchEvent(new CustomEvent('play-exercise', { detail: { id } }));
+                },
                 async loadExerciseList() {
                     try {
                         const { data, error } = await sb.rpc('exercise_my_list');
@@ -1373,7 +1384,7 @@ html[dir="ltr"] .ep-pane { direction: ltr; }
                         ['speed_quiz', 'اختبار السرعة', 'اختر المعنى قبل انتهاء الوقت', 'fas fa-stopwatch', '#0d9488'],
                         ['sentence_builder', 'ترتيب الجمل', 'رتّب الكلمات لجملة صحيحة', 'fas fa-puzzle-piece', '#7c3aed']
                     ];
-                    games.forEach(g => out.push({
+                    games.filter(g => g[0] !== 'article_rush' || this.currentTrack === 'de').forEach(g => out.push({
                         key: 'g' + g[0], kind: 'game', done: false, late: false, color: g[4], icon: g[3], tag: 'لعبة', title: g[1], sub: g[2], badge: '', badgeClass: '',
                         cta: 'العب', act: () => { window.location.href = 'games.html'; }, sort: 1
                     }));
@@ -1420,6 +1431,7 @@ html[dir="ltr"] .ep-pane { direction: ltr; }
                     if (this.isFreeTier) this.loadFreeQuota();
                     this.applyTrackToAttempts();
                     this.availableTests = [];
+                    this.railRefresh();
                     await this.loadTracksTests();
                 },
 
@@ -1972,11 +1984,11 @@ html[dir="ltr"] .ep-pane { direction: ltr; }
         <div class="pointer-events-auto w-full max-w-md rounded-2xl bg-white shadow-2xl border border-flag-red/30 overflow-hidden ep-pop">
             <div class="flex items-stretch">
                 <button @click="openExercise(exUnseen()[0]?.exId)" class="flex-1 min-w-0 flex items-center gap-3 p-4 text-start hover:bg-red-50/60 transition-colors">
-                    <span class="h-11 w-11 shrink-0 rounded-xl bg-flag-red text-white flex items-center justify-center ep-ring"><i class="fas fa-pen-ruler"></i></span>
+                    <span class="h-11 w-11 shrink-0 rounded-xl bg-flag-red text-white flex items-center justify-center ep-ring"><i class="fas" :class="exUnseen()[0]?.icon || 'fa-pen-ruler'"></i></span>
                     <span class="min-w-0">
                         <span class="block text-sm font-bold truncate" x-text="exUnseen()[0]?.title"></span>
                         <span class="block text-xs text-flag-ink/60 truncate" x-text="exUnseen()[0]?.message"></span>
-                        <span x-show="exUnseen().length > 1" class="block text-[11px] text-flag-red mt-0.5">+<span x-text="exUnseen().length - 1"></span> <span>تمارين أخرى</span></span>
+                        <span x-show="exUnseen().length > 1" class="block text-[11px] text-flag-red mt-0.5">+<span x-text="exUnseen().length - 1"></span> <span>مهام أخرى</span></span>
                     </span>
                 </button>
                 <button @click="markExSeen(exUnseen()[0]?.exId)" class="px-4 text-flag-ink/40 hover:text-flag-ink" aria-label="close"><i class="fas fa-xmark"></i></button>
