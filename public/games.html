@@ -378,9 +378,12 @@ function gamesApp() {
                 this.user = profile;
                 let owned = [];
                 try { owned = (await epLoadTracks(profile.id)) || []; } catch (e) {}
-                const ids = new Set([...owned, ...(profile.paid_tracks || []), epTrack()]);
+                const ids = new Set([...owned, ...(profile.paid_tracks || [])]);
+                if (!ids.size) ids.add(epTrack());
                 this.myTracks = EP_TRACKS.filter(t => ids.has(t.id));
-                this.track = epTrack();
+                const saved = epTrack();
+                this.track = this.myTracks.some(t => t.id === saved) ? saved : this.myTracks[0].id;
+                epSetTrack(this.track);
                 this.authChecked = true;
                 await this.loadStats();
                 // Deep link from a homework card: games.html?game=speed_quiz&track=de&level=A1
