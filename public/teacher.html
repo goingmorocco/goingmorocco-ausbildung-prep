@@ -44,6 +44,10 @@
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <script src="assets/js/supabase-client.js"></script>
 
+    <link href="https://cdn.jsdelivr.net/npm/quill@2.0.2/dist/quill.snow.css" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/quill@2.0.2/dist/quill.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/dompurify@3.1.6/dist/purify.min.js"></script>
+    <script src="assets/js/exercise-editor.js"></script>
     <script defer src="https://unpkg.com/alpinejs@3.x.x/dist/cdn.min.js"></script>
     <style>[x-cloak]{display:none !important;}</style>
 </head>
@@ -249,6 +253,26 @@
                 </template>
               </div>
 
+              <!-- Exercises / quizzes made in the editor -->
+              <div class="border-t border-black/10 pt-4 mb-4 space-y-2">
+                <div class="flex items-center justify-between gap-2">
+                  <h4 class="font-semibold text-sm"><i class="fas fa-pen-ruler text-flag-red"></i> تمارين واختبارات قصيرة</h4>
+                  <button @click="newExercise()" class="de-btn de-btn-primary text-xs py-1.5 px-3"><i class="fas fa-plus"></i> تمرين جديد</button>
+                </div>
+                <p x-show="exErr" class="text-xs text-red-700" x-text="exErr"></p>
+                <p x-show="!exErr && exercises.length === 0" class="text-xs text-flag-ink/50">لم تنشئ أي تمرين بعد. اضغط «تمرين جديد» لفتح المحرّر.</p>
+                <template x-for="e in exercises" :key="e.id">
+                  <div class="flex items-center gap-2 rounded-xl border border-black/10 px-3 py-2">
+                    <span class="flex-1 min-w-0">
+                      <span class="block text-sm font-semibold truncate" x-text="e.title"></span>
+                      <span class="block text-[11px] text-flag-ink/50"><span x-text="e.is_published ? 'منشور' : 'مسودة'" :class="e.is_published ? 'text-emerald-700' : 'text-amber-700'"></span><span x-show="e.due_at"> · حتى <span x-text="fmt(e.due_at)"></span></span></span>
+                    </span>
+                    <button @click="editExercise(e)" class="text-xs px-3 py-1 rounded-full border border-black/15"><i class="fas fa-pen"></i> تحرير</button>
+                    <button @click="removeExercise(e)" class="text-red-600 text-xs"><i class="fas fa-trash"></i></button>
+                  </div>
+                </template>
+              </div>
+
               <div class="border-t border-black/10 pt-4 space-y-3">
                 <h4 class="font-semibold text-sm">واجب جديد</h4>
                 <input x-model="hw.title" placeholder="عنوان الواجب" class="w-full px-3 py-2 rounded-lg border border-black/10 text-sm">
@@ -355,6 +379,181 @@
       </section>
     </div>
   </main>
+
+    <!-- ================= Exercise editor (full-screen lightbox) ================= -->
+    <div x-data="exerciseEditor()" x-init="init()">
+      <div x-show="open" x-cloak class="fixed inset-0 z-[60] bg-black/70 flex items-center justify-center p-2 sm:p-4">
+        <div class="bg-white rounded-2xl w-full max-w-[1500px] h-[96vh] flex flex-col overflow-hidden shadow-2xl">
+
+          <!-- top bar -->
+          <div class="flex flex-wrap items-center gap-2 px-4 py-3 border-b border-black/10 bg-flag-cream/40">
+            <span class="de-stamp de-stamp-onlight h-9 w-9 text-xs"><i class="fas fa-pen-ruler"></i></span>
+            <input x-model="title" @input="dirty = true" placeholder="عنوان التمرين" class="flex-1 min-w-[10rem] px-3 py-2 rounded-lg border border-black/15 text-sm font-semibold">
+            <input x-model="time" @input="dirty = true" type="number" min="1" max="300" placeholder="المدة (د)" class="w-24 px-2 py-2 rounded-lg border border-black/15 text-sm" title="الوقت المحدد بالدقائق (اختياري)">
+            <input x-model="due" @input="dirty = true" type="datetime-local" class="px-2 py-2 rounded-lg border border-black/15 text-sm" title="الموعد النهائي (اختياري)">
+            <button @click="save(false)" :disabled="saving" class="px-4 py-2 rounded-full border border-black/15 text-sm disabled:opacity-50">حفظ كمسودة</button>
+            <button @click="save(true)" :disabled="saving" class="de-btn de-btn-primary text-sm py-2 px-5 disabled:opacity-50"><i class="fas fa-paper-plane"></i> <span x-text="saving ? 'جاري الحفظ…' : 'نشر للطلاب'"></span></button>
+            <button @click="tryClose()" class="h-9 w-9 rounded-full hover:bg-black/5 text-flag-ink/60"><i class="fas fa-xmark text-lg"></i></button>
+          </div>
+          <div x-show="err" x-cloak class="px-4 py-2 text-sm bg-red-50 text-red-700 border-b border-red-100" x-text="err"></div>
+
+          <!-- mobile pane switcher -->
+          <div class="lg:hidden flex border-b border-black/10 text-sm">
+            <button class="flex-1 py-2" :class="pane==='list' && 'bg-flag-black text-white'" @click="pane='list'">الأسئلة</button>
+            <button class="flex-1 py-2" :class="pane==='edit' && 'bg-flag-black text-white'" @click="pane='edit'">المحرّر</button>
+            <button class="flex-1 py-2" :class="pane==='preview' && 'bg-flag-black text-white'" @click="pane='preview'">معاينة</button>
+          </div>
+
+          <div x-show="loading" class="flex-1 flex items-center justify-center text-flag-ink/40"><i class="fas fa-circle-notch fa-spin text-2xl"></i></div>
+
+          <div x-show="!loading" class="flex-1 min-h-0 grid lg:grid-cols-[250px_minmax(0,1fr)_minmax(0,380px)]">
+
+            <!-- LEFT: question list -->
+            <div class="border-e border-black/10 overflow-y-auto p-3 space-y-2" :class="pane==='list' ? 'block' : 'hidden lg:block'">
+              <div class="text-xs text-flag-ink/50 px-1">المجموع: <b class="font-mono" x-text="totalPoints()"></b> نقطة</div>
+              <template x-for="(it, i) in qs" :key="it.id">
+                <div class="rounded-xl border text-sm cursor-pointer" :class="sel===i ? 'border-flag-red bg-red-50' : 'border-black/10 hover:bg-flag-cream/60'" @click="select(i)">
+                  <div class="flex items-center gap-2 px-3 py-2">
+                    <span class="h-6 w-6 rounded-full bg-flag-black text-white text-xs flex items-center justify-center font-mono" x-text="i+1"></span>
+                    <span class="flex-1 min-w-0">
+                      <span class="block truncate" x-text="isEmptyHtml(it.html) ? 'سؤال جديد' : it.html.replace(/<[^>]*>/g,' ').trim().slice(0,40) || 'سؤال (صورة/فيديو)'"></span>
+                      <span class="block text-[11px] text-flag-ink/50"><i class="fas" :class="typeIcon(it.type)"></i> <span x-text="typeName(it.type)"></span> · <span x-text="it.points"></span></span>
+                    </span>
+                  </div>
+                  <div x-show="sel===i" class="flex items-center gap-1 px-2 pb-2 text-xs text-flag-ink/60">
+                    <button @click.stop="move(i,-1)" class="px-2 py-1 rounded hover:bg-white" title="أعلى"><i class="fas fa-arrow-up"></i></button>
+                    <button @click.stop="move(i,1)" class="px-2 py-1 rounded hover:bg-white" title="أسفل"><i class="fas fa-arrow-down"></i></button>
+                    <button @click.stop="duplicate(i)" class="px-2 py-1 rounded hover:bg-white" title="نسخ"><i class="fas fa-clone"></i></button>
+                    <button @click.stop="removeQuestion(i)" class="px-2 py-1 rounded hover:bg-white text-red-600 ms-auto" title="حذف"><i class="fas fa-trash"></i></button>
+                  </div>
+                </div>
+              </template>
+              <div class="pt-2">
+                <div class="text-xs text-flag-ink/50 mb-1.5 px-1">إضافة سؤال</div>
+                <div class="grid grid-cols-2 gap-1.5">
+                  <template x-for="t in TYPES" :key="t.id">
+                    <button @click="addQuestion(t.id)" class="text-[11px] px-2 py-2 rounded-lg border border-black/10 hover:bg-flag-cream text-start"><i class="fas" :class="t.icon"></i> <span x-text="t.name"></span></button>
+                  </template>
+                </div>
+              </div>
+            </div>
+
+            <!-- CENTRE: editor -->
+            <div class="overflow-y-auto p-4 space-y-4 min-w-0" :class="pane==='edit' ? 'block' : 'hidden lg:block'">
+              <details class="rounded-xl border border-black/10">
+                <summary class="px-3 py-2 text-sm font-semibold cursor-pointer">تعليمات عامة للتمرين (اختياري)</summary>
+                <div class="p-2"><div x-ref="instrEditor" style="min-height:110px"></div></div>
+              </details>
+
+              <template x-if="q">
+                <div class="space-y-4">
+                  <div class="flex flex-wrap items-center gap-2">
+                    <select :value="q.type" @change="changeType($event.target.value)" class="px-3 py-2 rounded-lg border border-black/15 text-sm bg-white">
+                      <template x-for="t in TYPES" :key="t.id"><option :value="t.id" :selected="q.type===t.id" x-text="t.name"></option></template>
+                    </select>
+                    <label class="text-sm text-flag-ink/60">النقاط <input type="number" min="0" max="100" step="0.5" x-model.number="q.points" @input="dirty = true" class="w-20 px-2 py-1.5 rounded-lg border border-black/15 text-sm"></label>
+                  </div>
+                </div>
+              </template>
+
+              <div x-show="q">
+                <div class="text-sm font-semibold mb-1">نص السؤال</div>
+                <div x-ref="qEditor" style="min-height:160px"></div>
+                <p x-show="q && q.type==='blank'" class="text-xs text-flag-ink/50 mt-1">اكتب <code dir="ltr">___</code> (ثلاث شرطات سفلية) مكان كل فراغ داخل النص.</p>
+              </div>
+
+              <template x-if="q">
+                <div class="space-y-4">
+                  <!-- MCQ -->
+                  <div x-show="q.type==='mcq'" class="space-y-2">
+                    <label class="flex items-center gap-2 text-sm"><input type="checkbox" :checked="q.multiple" @change="setMultiple($event.target.checked)"> يمكن اختيار أكثر من إجابة صحيحة</label>
+                    <template x-for="(o, i) in q.options" :key="i">
+                      <div class="flex items-center gap-2">
+                        <button type="button" @click="toggleCorrect(i)" class="h-7 w-7 rounded-full border flex items-center justify-center shrink-0" :class="o.ok ? 'bg-emerald-600 border-emerald-600 text-white' : 'border-black/20'" title="إجابة صحيحة"><i class="fas fa-check text-xs"></i></button>
+                        <input x-model="o.t" @input="dirty = true" :placeholder="'الخيار ' + (i+1)" class="flex-1 px-3 py-2 rounded-lg border border-black/15 text-sm">
+                        <button type="button" @click="removeOption(i)" class="text-red-600 text-xs px-2"><i class="fas fa-xmark"></i></button>
+                      </div>
+                    </template>
+                    <button type="button" @click="addOption()" class="text-sm text-flag-blue"><i class="fas fa-plus"></i> خيار آخر</button>
+                  </div>
+
+                  <!-- True / false -->
+                  <div x-show="q.type==='truefalse'" class="flex gap-3">
+                    <button type="button" @click="q.tf = true; dirty = true" class="flex-1 py-3 rounded-xl border text-sm font-semibold" :class="q.tf === true ? 'bg-emerald-600 text-white border-emerald-600' : 'border-black/15'">صح</button>
+                    <button type="button" @click="q.tf = false; dirty = true" class="flex-1 py-3 rounded-xl border text-sm font-semibold" :class="q.tf === false ? 'bg-emerald-600 text-white border-emerald-600' : 'border-black/15'">خطأ</button>
+                  </div>
+
+                  <!-- Blanks -->
+                  <div x-show="q.type==='blank'" class="space-y-2">
+                    <p x-show="q.blanks.length === 0" class="text-sm text-amber-700">لا توجد فراغات بعد — أضف <code dir="ltr">___</code> في نص السؤال.</p>
+                    <template x-for="(b, i) in q.blanks" :key="i">
+                      <div class="flex items-center gap-2">
+                        <span class="text-xs font-mono w-16 text-flag-ink/50">فراغ <span x-text="i+1"></span></span>
+                        <input x-model="b.variants" @input="dirty = true" dir="ltr" placeholder="الإجابة الصحيحة (وبدائل مقبولة مفصولة بـ | )" class="flex-1 px-3 py-2 rounded-lg border border-black/15 text-sm">
+                      </div>
+                    </template>
+                    <p class="text-xs text-flag-ink/50">لا يُفرَّق بين الأحرف الكبيرة والصغيرة. مثال: <code dir="ltr">heiße | heisse</code></p>
+                  </div>
+
+                  <!-- Matching -->
+                  <div x-show="q.type==='matching'" class="space-y-2">
+                    <template x-for="(p, i) in q.pairs" :key="i">
+                      <div class="flex items-center gap-2">
+                        <input x-model="p.l" @input="dirty = true" dir="auto" :placeholder="'العنصر ' + (i+1)" class="flex-1 min-w-0 px-3 py-2 rounded-lg border border-black/15 text-sm">
+                        <i class="fas fa-arrows-left-right text-flag-ink/30"></i>
+                        <input x-model="p.r" @input="dirty = true" dir="auto" placeholder="ما يطابقه" class="flex-1 min-w-0 px-3 py-2 rounded-lg border border-black/15 text-sm">
+                        <button type="button" @click="removePair(i)" class="text-red-600 text-xs px-1"><i class="fas fa-xmark"></i></button>
+                      </div>
+                    </template>
+                    <button type="button" @click="addPair()" class="text-sm text-flag-blue"><i class="fas fa-plus"></i> زوج آخر</button>
+                    <p class="text-xs text-flag-ink/50">يُخلط ترتيب الجهة اليمنى تلقائيًا للطالب.</p>
+                  </div>
+
+                  <!-- Written -->
+                  <div x-show="q.type==='short' || q.type==='long'" class="space-y-2">
+                    <p class="text-xs text-flag-ink/60"><i class="fas fa-user-check"></i> هذا السؤال تصحّحه أنت: ستؤكد الدرجة النهائية بعد أن يسلّم الطالب.</p>
+                    <textarea x-model="q.model" @input="dirty = true" rows="3" placeholder="إجابة نموذجية أو معايير التصحيح (تظهر لك فقط)" class="w-full px-3 py-2 rounded-lg border border-black/15 text-sm"></textarea>
+                  </div>
+
+                  <div>
+                    <input x-model="q.explanation" @input="dirty = true" placeholder="شرح يظهر للطالب بعد التسليم (اختياري)" class="w-full px-3 py-2 rounded-lg border border-black/15 text-sm">
+                  </div>
+                </div>
+              </template>
+            </div>
+
+            <!-- RIGHT: live student preview -->
+            <div class="border-s border-black/10 bg-flag-cream/30 overflow-y-auto p-4 min-w-0" :class="pane==='preview' ? 'block' : 'hidden lg:block'">
+              <div class="text-xs text-flag-ink/50 mb-2"><i class="fas fa-eye"></i> هكذا يراه الطالب</div>
+              <template x-if="q">
+                <div class="de-card p-4 space-y-3">
+                  <div class="flex items-center justify-between text-xs text-flag-ink/50"><span>السؤال <span x-text="sel+1"></span> / <span x-text="qs.length"></span></span><span><span x-text="q.points"></span> نقطة</span></div>
+                  <div class="ep-rich text-sm leading-relaxed" x-html="safe(q.html) || '<span class=&quot;text-flag-ink/30&quot;>نص السؤال…</span>'"></div>
+
+                  <div x-show="q.type==='mcq'" class="space-y-2">
+                    <template x-for="(o, i) in q.options" :key="i">
+                      <label class="flex items-center gap-2 rounded-lg border border-black/10 px-3 py-2 text-sm"><input :type="q.multiple ? 'checkbox' : 'radio'" disabled> <span x-text="o.t || ('الخيار ' + (i+1))"></span></label>
+                    </template>
+                  </div>
+                  <div x-show="q.type==='truefalse'" class="grid grid-cols-2 gap-2">
+                    <div class="rounded-lg border border-black/10 px-3 py-2 text-center text-sm">صح</div><div class="rounded-lg border border-black/10 px-3 py-2 text-center text-sm">خطأ</div>
+                  </div>
+                  <div x-show="q.type==='blank'" class="space-y-2">
+                    <template x-for="(b, i) in q.blanks" :key="i"><input disabled class="w-full px-3 py-2 rounded-lg border border-black/10 text-sm bg-white" :placeholder="'فراغ ' + (i+1)"></template>
+                  </div>
+                  <div x-show="q.type==='matching'" class="grid grid-cols-2 gap-2 text-sm">
+                    <div class="space-y-1.5"><template x-for="p in q.pairs"><div class="rounded-lg border border-black/10 px-2 py-1.5 bg-white" x-text="p.l || '…'"></div></template></div>
+                    <div class="space-y-1.5"><template x-for="p in q.pairs"><div class="rounded-lg border border-dashed border-black/20 px-2 py-1.5" x-text="p.r || '…'"></div></template></div>
+                  </div>
+                  <textarea x-show="q.type==='short' || q.type==='long'" disabled :rows="q.type==='long' ? 6 : 2" class="w-full px-3 py-2 rounded-lg border border-black/10 text-sm bg-white" placeholder="إجابة الطالب…"></textarea>
+                </div>
+              </template>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
 </div>
 </template>
 
@@ -366,6 +565,21 @@ function teacherApp() {
     teacherName: '', toast: '', _t: null,
     progress: [], progressErr: '',
     homework: [], hwErr: '', openHw: null, hwTests: [],
+    exercises: [], exErr: '',
+    async loadExercises() {
+      this.exErr = ''; this.exercises = [];
+      const { data, error } = await sb.from('exercises').select('id,title,is_published,due_at,created_at').eq('group_id', this.current.id).order('created_at', { ascending: false });
+      if (error) { console.error('exercises load', error); this.exErr = 'تعذّر تحميل التمارين: ' + (error.message || ''); return; }
+      this.exercises = data || [];
+    },
+    newExercise() { window.dispatchEvent(new CustomEvent('open-exercise-editor', { detail: { groupId: this.current.id } })); },
+    editExercise(e) { window.dispatchEvent(new CustomEvent('open-exercise-editor', { detail: { groupId: this.current.id, exerciseId: e.id } })); },
+    async removeExercise(e) {
+      if (!confirm('حذف هذا التمرين وكل إجابات الطلاب عليه نهائيًا؟')) return;
+      const { error } = await sb.from('exercises').delete().eq('id', e.id);
+      if (error) return this.fail(error, 'تعذّر الحذف');
+      this.loadExercises();
+    },
     resources: [], resErr: '', resBusy: false,
     res: { type: 'pdf', title: '', description: '', track: 'de', level: '', url: '', file: null, is_free: false },
     ytId(u) { const m = String(u).match(/(?:youtu\.be\/|v=|embed\/|shorts\/)([A-Za-z0-9_-]{11})/); return m ? m[1] : null; },
@@ -475,6 +689,7 @@ function teacherApp() {
     form: { title: '', starts: '', duration: 60, url: '', notes: '' },
 
     async init() {
+      window.addEventListener('exercise-saved', () => { if (this.current) this.loadExercises(); this.say('تم حفظ التمرين'); });
       const { data: { session } } = await sb.auth.getSession();
       if (!session) { window.location.href = 'index.html'; return; }
       try {
@@ -504,7 +719,7 @@ function teacherApp() {
         const { data } = await sb.from('users').select('full_name').eq('id', g.teacher_id).maybeSingle();
         this.teacherName = data ? data.full_name : '';
       }
-      await Promise.all([this.loadSessions(), this.loadRoster(), this.loadProgress(), this.loadHomework()]);
+      await Promise.all([this.loadSessions(), this.loadRoster(), this.loadProgress(), this.loadHomework(), this.loadExercises()]);
     },
 
     async loadSessions() {
