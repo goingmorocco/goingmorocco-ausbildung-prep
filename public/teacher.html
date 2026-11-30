@@ -52,6 +52,7 @@
     <script src="assets/js/exercise-grading.js"></script>
     <script defer src="https://unpkg.com/alpinejs@3.x.x/dist/cdn.min.js"></script>
     <style>[x-cloak]{display:none !important;}</style>
+<link rel="stylesheet" href="assets/css/ep-flags.css">
 </head>
 <body class="font-arabic de-paper-bg text-flag-ink antialiased min-h-screen" x-data="teacherApp()" x-init="init()">
 
@@ -107,7 +108,11 @@
 
         <!-- Resource library -->
         <div class="de-card p-4 space-y-3 min-w-0">
-          <h3 class="font-bold text-sm"><i class="fas fa-folder-open text-flag-red"></i> مكتبة الموارد</h3>
+          <button type="button" @click="resOpen = !resOpen" class="w-full flex items-center justify-between font-bold text-sm lg:cursor-default">
+            <span><i class="fas fa-folder-open text-flag-red"></i> مكتبة الموارد</span>
+            <i class="fas fa-chevron-down text-xs text-flag-ink/40 lg:hidden transition-transform" :class="resOpen ? 'rotate-180' : ''"></i>
+          </button>
+          <div :class="resOpen ? 'space-y-3' : 'hidden lg:block lg:space-y-3'">
           <p x-show="resErr" class="text-xs text-red-700" x-text="resErr"></p>
           <div class="grid grid-cols-4 gap-1.5 text-xs">
             <template x-for="t in [['pdf','fa-file-pdf','PDF'],['audio','fa-headphones','صوت'],['youtube','fa-brands fa-youtube','يوتيوب'],['link','fa-link','رابط']]" :key="t[0]">
@@ -142,6 +147,7 @@
               </div>
             </template>
             <p x-show="!resErr && resources.length === 0" class="text-xs text-flag-ink/40">لا توجد موارد بعد.</p>
+          </div>
           </div>
         </div>
 
@@ -892,7 +898,7 @@ function teacherApp() {
     },
     newGroup: { name: '', level: '', track: 'de' }, teacherEmail: '', assignEmail: '', enrollEmail: '',
     form: { title: '', starts: '', duration: 60, url: '', notes: '', repeat: 1 },
-    home: null, homeErr: '', homeLoading: false,
+    home: null, homeErr: '', homeLoading: false, resOpen: false,
     async loadHome() {
       this.homeLoading = true; this.homeErr = '';
       const { data, error } = await sb.rpc('teacher_home');
@@ -1074,5 +1080,6 @@ function teacherApp() {
   };
 }
 </script>
+<script src="assets/js/ep-scrolllock.js" defer></script>
 </body>
 </html>
