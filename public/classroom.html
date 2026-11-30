@@ -141,7 +141,7 @@
                                             <button @click="selectSearchResult(r)" class="w-full text-start p-3 flex items-center gap-3 hover:bg-flag-cream/60 transition-colors border-b border-black/5 last:border-0">
                                                 <span class="h-9 w-9 rounded-lg flex items-center justify-center flex-shrink-0"
                                                       :class="r.type === 'pdf' ? 'bg-flag-red/10 text-flag-red' : 'bg-red-50 text-red-600'">
-                                                    <i :class="r.type === 'pdf' ? 'fas fa-file-pdf' : 'fab fa-youtube'"></i>
+                                                    <i :class="{pdf:'fas fa-file-pdf', audio:'fas fa-headphones', link:'fas fa-link'}[r.type] || 'fab fa-youtube'"></i>
                                                 </span>
                                                 <div class="min-w-0">
                                                     <div class="text-sm font-medium text-flag-ink truncate" x-text="r.title"></div>
@@ -171,6 +171,16 @@
             </header>
 
             <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+
+                <div x-show="!isPaid" x-cloak class="de-card rounded-2xl p-4 mb-6 flex items-center gap-3 border border-flag-red/20">
+                    <i class="fas fa-gift text-flag-red text-xl"></i>
+                    <p class="text-sm text-flag-ink/70 flex-1">أنت على الخطة المجانية: تظهر هنا المواد المجانية فقط. اشترك للوصول إلى كل المواد والفيديوهات.</p>
+                    <a href="dashboard.html" class="de-btn de-btn-primary text-xs py-2 px-4">اشترك</a>
+                </div>
+                <div x-show="levelsInUse.length > 1" x-cloak class="flex flex-wrap gap-2 mb-6">
+                    <button @click="levelFilter = ''" class="px-3 py-1.5 rounded-full text-xs font-bold border" :class="!levelFilter ? 'bg-flag-black text-white border-flag-black' : 'bg-white border-black/15'">كل المستويات</button>
+                    <template x-for="l in levelsInUse" :key="l"><button @click="levelFilter = l" class="px-3 py-1.5 rounded-full text-xs font-bold font-mono border" :class="levelFilter === l ? 'bg-flag-black text-white border-flag-black' : 'bg-white border-black/15'" x-text="l"></button></template>
+                </div>
                 <div class="de-card-dark text-white rounded-2xl p-6 mb-8 relative overflow-hidden">
                     <div class="de-corner-mark top-4 end-4 rounded-tr-xl border-b-0 border-s-0 hidden sm:block"></div>
                     <div class="flex items-center gap-4">
@@ -237,6 +247,35 @@
                         لا توجد فيديوهات بعد — سيتم إضافتها قريبًا
                     </div>
                 </div>
+
+                <!-- Audio -->
+                <div x-show="audioResources.length" x-cloak class="mt-10">
+                    <h2 class="text-lg font-bold text-flag-ink mb-4"><i class="fas fa-headphones text-flag-red me-2"></i> ملفات صوتية</h2>
+                    <div class="grid md:grid-cols-2 gap-4">
+                        <template x-for="r in audioResources" :key="r.id">
+                            <div class="de-card rounded-2xl p-4">
+                                <div class="flex items-center gap-2 mb-1"><span class="de-badge de-badge-red" x-show="r.level" x-text="r.level"></span><h3 class="font-semibold text-flag-ink" x-text="r.title"></h3></div>
+                                <p class="text-sm text-flag-ink/60 mb-3" x-show="r.description" x-text="r.description"></p>
+                                <audio x-show="audioUrls[r.id]" :src="audioUrls[r.id]" controls autoplay class="w-full"></audio>
+                                <button x-show="!audioUrls[r.id]" @click="playAudio(r)" class="de-btn de-btn-primary w-full text-sm py-2.5"><i class="fas fa-play"></i> تشغيل</button>
+                            </div>
+                        </template>
+                    </div>
+                </div>
+
+                <!-- Links -->
+                <div x-show="linkResources.length" x-cloak class="mt-10">
+                    <h2 class="text-lg font-bold text-flag-ink mb-4"><i class="fas fa-link text-flag-red me-2"></i> روابط مفيدة</h2>
+                    <div class="grid md:grid-cols-2 gap-4">
+                        <template x-for="r in linkResources" :key="r.id">
+                            <a :href="r.url" target="_blank" rel="noopener noreferrer" class="de-card rounded-2xl p-4 block">
+                                <div class="flex items-center gap-2 mb-1"><span class="de-badge de-badge-red" x-show="r.level" x-text="r.level"></span><h3 class="font-semibold text-flag-ink" x-text="r.title"></h3></div>
+                                <p class="text-sm text-flag-ink/60" x-show="r.description" x-text="r.description"></p>
+                                <span class="text-xs text-flag-red mt-2 inline-block"><i class="fas fa-up-right-from-square"></i> فتح الرابط</span>
+                            </a>
+                        </template>
+                    </div>
+                </div>
             </main>
         </div>
     </template>
@@ -297,6 +336,9 @@
                 gateStatus: 'loading',
 
                 resources: [],
+                isPaid: true,
+                levelFilter: '',
+                audioUrls: {},
                 resourcesLoading: false,
                 viewingPdf: null,
                 viewingVideo: null,
@@ -306,11 +348,21 @@
                 selectedCategory: 'all',
                 selectedType: 'all',
 
+                get shown() { return this.resources.filter(r => !this.levelFilter || !r.level || r.level === this.levelFilter); },
                 get pdfResources() {
-                    return this.resources.filter(r => r.type === 'pdf');
+                    return this.shown.filter(r => r.type === 'pdf');
                 },
                 get youtubeResources() {
-                    return this.resources.filter(r => r.type === 'youtube');
+                    return this.shown.filter(r => r.type === 'youtube');
+                },
+                get audioResources() { return this.shown.filter(r => r.type === 'audio'); },
+                get linkResources() { return this.shown.filter(r => r.type === 'link'); },
+                get levelsInUse() { return ['A1','A2','B1','B2','C1'].filter(l => this.resources.some(r => r.level === l)); },
+                async playAudio(r) {
+                    if (this.audioUrls[r.id]) return;
+                    const { data, error } = await sb.storage.from('resources').createSignedUrl(r.file_path, 3600);
+                    if (error || !data) { this.showToast('تعذّر تشغيل الملف'); return; }
+                    this.audioUrls = { ...this.audioUrls, [r.id]: data.signedUrl };
                 },
                 get categories() {
                     const set = new Set(this.resources.map(r => r.category).filter(Boolean));
@@ -333,6 +385,8 @@
                 selectSearchResult(r) {
                     this.searchOpen = false;
                     if (r.type === 'pdf') this.openPdf(r);
+                    else if (r.type === 'audio') this.playAudio(r);
+                    else if (r.type === 'link') window.open(r.url, '_blank', 'noopener');
                     else this.openVideo(r);
                 },
 
@@ -349,7 +403,8 @@
                             return;
                         }
                         this.user = profile;
-                        this.gateStatus = epHasTrack(profile) ? 'ok' : (profile.membership_status === 'rejected' ? 'rejected' : 'pending');
+                        this.isPaid = epHasTrack(profile);
+                        this.gateStatus = profile.membership_status === 'rejected' ? 'rejected' : 'ok';
                         this.authChecked = true;
 
                         if (this.gateStatus === 'ok') {
