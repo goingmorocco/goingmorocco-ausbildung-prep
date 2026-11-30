@@ -21,6 +21,6 @@
   };
 
   var st = document.createElement('style');
-  st.textContent = '.ep-rich img{max-width:100%;height:auto;border-radius:8px}.ep-rich iframe{width:100%;aspect-ratio:16/9;height:auto;border:0;border-radius:8px}.ep-rich p{margin:.35rem 0}.ep-rich ul{list-style:disc;padding-inline-start:1.25rem}.ep-rich ol{list-style:decimal;padding-inline-start:1.25rem}';
+  st.textContent = '.ep-rich img{max-width:100%;height:auto;border-radius:8px}.ep-rich iframe{width:100%;aspect-ratio:16/9;height:auto;border:0;border-radius:8px}.ep-rich p{margin:.35rem 0}.ep-rich ul{list-style:disc;padding-inline-start:1.25rem}.ep-rich ol{list-style:decimal;padding-inline-start:1.25rem}.ep-rich p,.ep-rich li,.ep-rich h1,.ep-rich h2,.ep-rich h3,.ep-rich blockquote{unicode-bidi:plaintext;text-align:start}';
   document.head.appendChild(st);
 })();
