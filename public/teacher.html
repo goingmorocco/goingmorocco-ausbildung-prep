@@ -285,11 +285,9 @@
                 <div x-show="hw.kind==='game'" class="grid grid-cols-2 gap-2">
                   <select x-model="hw.game" class="px-3 py-2 rounded-lg border border-black/10 text-sm bg-white col-span-2">
                     <option value="speed_quiz">اختبار السرعة</option><option value="word_match">مطابقة الكلمات</option>
-                    <option value="sentence_builder">ترتيب الجمل</option><option value="article_rush">سباق الأدوات (الألمانية)</option>
+                    <option value="sentence_builder">ترتيب الجمل</option><option value="article_rush" :disabled="current.track !== 'de'">سباق الأدوات (الألمانية)</option>
                   </select>
-                  <select x-model="hw.track" class="px-3 py-2 rounded-lg border border-black/10 text-sm bg-white">
-                    <option value="de">🇩🇪 الألمانية</option><option value="en">🇬🇧 الإنجليزية</option><option value="fr">🇫🇷 الفرنسية</option><option value="es">🇪🇸 الإسبانية</option>
-                  </select>
+                  <div class="px-3 py-2 rounded-lg border border-black/10 text-sm bg-flag-cream/50 text-flag-ink/70" x-text="({de:'🇩🇪 الألمانية',en:'🇬🇧 الإنجليزية',fr:'🇫🇷 الفرنسية',es:'🇪🇸 الإسبانية'})[current.track] || current.track"></div>
                   <select x-model="hw.level" class="px-3 py-2 rounded-lg border border-black/10 text-sm bg-white font-mono">
                     <option>A1</option><option>A2</option><option>B1</option><option>B2</option><option>C1</option>
                   </select>
@@ -382,7 +380,7 @@
   </main>
 
     <!-- ================= Exercise editor (full-screen lightbox) ================= -->
-    <div x-data="exerciseEditor()" x-init="init()">
+    <div x-data="exerciseEditor()">
       <div x-show="open" x-cloak class="fixed inset-0 z-[60] bg-black/70 flex items-center justify-center p-2 sm:p-4">
         <div class="bg-white rounded-2xl w-full max-w-[1500px] h-[96vh] flex flex-col overflow-hidden shadow-2xl">
 
@@ -565,7 +563,7 @@ function teacherApp() {
     groups: [], current: null, sessions: [], roster: [], attendance: [], openSession: null,
     teacherName: '', toast: '', _t: null,
     progress: [], progressErr: '',
-    homework: [], hwErr: '', openHw: null, hwTests: [],
+    homework: [], hwErr: '', openHw: null, hwTests: [], hwTestsTrack: null,
     exercises: [], exErr: '',
     async loadExercises() {
       this.exErr = ''; this.exercises = [];
@@ -643,9 +641,11 @@ function teacherApp() {
       this.homework = data || [];
     },
     async loadHwTests() {
-      if (this.hwTests.length) return;
-      const { data } = await sb.from('tests').select('id,title,level').eq('is_active', true).order('level').order('title');
-      this.hwTests = data || [];
+      const track = (this.current && this.current.track) || 'de';
+      if (this.hwTests.length && this.hwTestsTrack === track) return;
+      const { data } = await sb.from('tests').select('id,title,level').eq('is_active', true).eq('track', track).order('level').order('title');
+      this.hwTests = data || []; this.hwTestsTrack = track;
+      if (!this.hwTests.some(x => x.id === this.hw.test_id)) this.hw.test_id = '';
     },
     async toggleHw(h) {
       if (this.openHw === h.id) { this.openHw = null; return; }
@@ -655,7 +655,7 @@ function teacherApp() {
       h.stat = data || [];
     },
     async createHw() {
-      const f = this.hw;
+      const f = Object.assign({}, this.hw, { track: (this.current && this.current.track) || 'de' });
       if (!f.title.trim()) return this.say('أدخل عنوان الواجب');
       if (f.kind === 'test' && !f.test_id) return this.say('اختر اختبارًا');
       if (f.kind === 'game' && f.game === 'article_rush' && f.track !== 'de') return this.say('سباق الأدوات متاح للألمانية فقط');
@@ -715,6 +715,7 @@ function teacherApp() {
 
     async selectGroup(g) {
       this.current = g; this.openSession = null; this.attendance = [];
+      this.hw.track = g.track || 'de'; if (this.hw.kind === 'test') this.loadHwTests();
       this.teacherName = '';
       if (g.teacher_id) {
         const { data } = await sb.from('users').select('full_name').eq('id', g.teacher_id).maybeSingle();

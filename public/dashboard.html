@@ -52,7 +52,9 @@
     <script src="assets/js/ep-sanitize.js"></script>
     <script src="assets/js/exercise-player.js"></script>
     <script defer src="https://unpkg.com/alpinejs@3.x.x/dist/cdn.min.js"></script>
-    <style>[x-cloak]{display:none !important;}</style>
+    <style>[x-cloak]{display:none !important;}.ep-rail{scrollbar-width:none}.ep-rail::-webkit-scrollbar{display:none}
+    @keyframes epPop{0%{transform:translateY(-16px);opacity:0}100%{transform:none;opacity:1}}.ep-pop{animation:epPop .45s ease-out}@keyframes epRing{0%,100%{box-shadow:0 0 0 0 rgba(220,2,18,.45)}60%{box-shadow:0 0 0 10px rgba(220,2,18,0)}}.ep-ring{animation:epRing 1.8s infinite}
+    </style>
 <style id="ep-fs-css">
 /* --------------------------------------------------------------------
    Full-screen exam / practice modals (language-agnostic)
@@ -199,17 +201,26 @@ html[dir="ltr"] .ep-pane { direction: ltr; }
 
                             <div class="flex items-center gap-3">
                                 <div class="relative" x-data="{ open: false }" @click.outside="open = false">
-                                    <button @click="open = !open; if (open) markAllNotificationsRead()" class="relative h-9 w-9 rounded-full bg-flag-black/5 flex items-center justify-center text-flag-ink/60 hover:text-flag-red transition-colors">
+                                    <button @click="open = !open; if (open) { markAllNotificationsRead(); markExSeen(); }" class="relative h-9 w-9 rounded-full bg-flag-black/5 flex items-center justify-center text-flag-ink/60 hover:text-flag-red transition-colors">
                                         <i class="fas fa-bell"></i>
-                                        <span x-show="unreadNotifCount > 0" x-cloak
+                                        <span x-show="unreadNotifCount + exUnseen().length > 0" x-cloak
                                               class="absolute -top-1 -end-1 h-4 min-w-[1rem] px-1 rounded-full bg-red-600 text-white text-[9px] font-bold font-mono flex items-center justify-center"
-                                              x-text="unreadNotifCount"></span>
+                                              x-text="unreadNotifCount + exUnseen().length"></span>
                                     </button>
                                     <div x-show="open" x-cloak x-transition class="absolute top-full mt-2 end-0 w-72 sm:w-80 max-h-96 overflow-y-auto de-card rounded-xl overflow-hidden z-50">
                                         <div class="px-4 py-3 border-b border-black/5 flex items-center justify-between">
                                             <span class="font-semibold text-sm text-flag-ink">الإشعارات</span>
                                             <button x-show="notifications.length > 0" @click="clearAllNotifications()" class="text-xs text-flag-ink/40 hover:text-flag-red transition-colors">مسح الكل</button>
                                         </div>
+                                        <template x-for="n in exNotifs()" :key="n.key">
+                                            <button @click="openExercise(n.exId); open = false" class="block w-full text-start px-4 py-3 border-b border-black/5 bg-red-50/60 hover:bg-red-50 transition-colors">
+                                                <div class="flex items-center gap-2 mb-1">
+                                                    <i class="fas fa-pen-ruler text-flag-red text-xs"></i>
+                                                    <span class="text-sm font-semibold text-flag-ink truncate" x-text="n.title"></span>
+                                                </div>
+                                                <p class="text-xs text-flag-ink/60 line-clamp-2" x-text="n.message"></p>
+                                            </button>
+                                        </template>
                                         <template x-for="n in notifications" :key="n.id">
                                             <button @click="openNotification(n); open = false" class="block w-full text-start px-4 py-3 border-b border-black/5 hover:bg-flag-cream/60 transition-colors">
                                                 <div class="flex items-center gap-2 mb-1">
@@ -219,7 +230,7 @@ html[dir="ltr"] .ep-pane { direction: ltr; }
                                                 <p class="text-xs text-flag-ink/50 line-clamp-2" x-text="n.message"></p>
                                             </button>
                                         </template>
-                                        <div x-show="notifications.length === 0" class="p-8 text-center text-sm text-flag-ink/40">لا توجد إشعارات</div>
+                                        <div x-show="notifications.length === 0 && exNotifs().length === 0" class="p-8 text-center text-sm text-flag-ink/40">لا توجد إشعارات</div>
                                     </div>
                                 </div>
 
@@ -413,13 +424,14 @@ html[dir="ltr"] .ep-pane { direction: ltr; }
                         <h2 class="text-lg font-bold text-flag-ink"><i class="fas fa-bullseye text-flag-red me-2"></i> <span>مهامك وألعابك</span>
                             <span x-show="todoCount()" class="text-xs font-normal text-flag-ink/50">(<span x-text="todoCount()"></span> <span>متبقية</span>)</span></h2>
                         <div class="hidden sm:flex gap-2">
-                            <button @click="$refs.rail.scrollBy({left:-320,behavior:'smooth'})" class="h-8 w-8 rounded-full border border-black/15 hover:bg-white" aria-label="prev"><i class="fas fa-chevron-left text-xs"></i></button>
-                            <button @click="$refs.rail.scrollBy({left:320,behavior:'smooth'})" class="h-8 w-8 rounded-full border border-black/15 hover:bg-white" aria-label="next"><i class="fas fa-chevron-right text-xs"></i></button>
+                            <button @click="railNudge(-320)" class="h-8 w-8 rounded-full border border-black/15 hover:bg-white" aria-label="prev"><i class="fas fa-chevron-left text-xs"></i></button>
+                            <button @click="railNudge(320)" class="h-8 w-8 rounded-full border border-black/15 hover:bg-white" aria-label="next"><i class="fas fa-chevron-right text-xs"></i></button>
                         </div>
                     </div>
-                    <div x-ref="rail" class="flex gap-3 overflow-x-auto snap-x snap-mandatory pb-2 -mx-1 px-1" style="scrollbar-width:thin">
-                        <template x-for="c in carousel()" :key="c.key">
-                            <div class="snap-start shrink-0 w-[260px] de-card rounded-2xl p-4 flex flex-col" :class="c.done && 'opacity-70'">
+                    <div x-ref="rail" dir="ltr" :class="railLoop ? '' : 'justify-end'" class="ep-rail flex gap-3 overflow-x-auto pb-2 -mx-1 px-1"
+                         @mouseenter="railHold = true" @mouseleave="railHold = false" @touchstart.passive="railTouch()" @scroll.passive="railWrap()" @wheel.passive="railTouch()">
+                        <template x-for="(c, ci) in railItems" :key="ci + c.key">
+                            <div dir="rtl" class="shrink-0 w-[260px] de-card rounded-2xl p-4 flex flex-col" :class="c.done && 'opacity-70'">
                                 <div class="flex items-center gap-2 mb-2">
                                     <span class="h-9 w-9 rounded-xl flex items-center justify-center text-white text-sm" :style="'background:' + c.color"><i :class="c.icon"></i></span>
                                     <span class="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-flag-cream text-flag-ink/70" x-text="c.tag"></span>
@@ -1240,6 +1252,7 @@ html[dir="ltr"] .ep-pane { direction: ltr; }
                             if (this.isFreeTier) this.loadFreeQuota();
                             this.loadHomework();
                             this.loadExerciseList();
+                            let rz; window.addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(() => this.railRefresh(), 250); });
                             window.addEventListener('exercise-player-closed', () => this.loadExerciseList());
                         }
                     } catch (e) {
@@ -1252,15 +1265,79 @@ html[dir="ltr"] .ep-pane { direction: ltr; }
                 async loadHomework() {
                     try {
                         const { data, error } = await sb.rpc('my_homework');
-                        if (!error) this.homework = data || [];
+                        if (!error) { this.homework = data || []; this.$nextTick(() => this.railRefresh()); }
                     } catch (e) { /* migration not installed yet: no homework card */ }
                 },
                 hwLate(h) { return !h.done && h.due_at && new Date(h.due_at) < new Date(); },
                 exList: [],
+                railItems: [], _railBase: [], railLoop: false, railHold: false, _railRaf: null, _railPos: 0, _railTouchUntil: 0, _railW: 0, _railN: 0,
+                railRefresh(tries = 0) {
+                    // builds the rail (reversed so the first card sits at the right, like the rest of the page); loops when the cards overflow
+                    const base = this.carousel().slice().reverse();
+                    this._railBase = base; this.railLoop = false; this.railItems = base; this.railStop();
+                    this.$nextTick(() => {
+                        const rail = this.$refs.rail;
+                        if (!rail || !base.length) return;
+                        if (!rail.clientWidth) { if (tries < 10) setTimeout(() => this.railRefresh(tries + 1), 200); return; }
+                        if (base.length * 272 <= rail.clientWidth + 8) { rail.scrollLeft = 0; return; }
+                        this.railLoop = true; this.railItems = base.concat(base, base);
+                        this.$nextTick(() => {
+                            const kids = rail.querySelectorAll(':scope > div');
+                            this._railW = kids.length > base.length ? kids[base.length].offsetLeft - kids[0].offsetLeft : 0;
+                            this._railPos = this._railW * 1.5; rail.scrollLeft = this._railPos;
+                            this.railStart();
+                        });
+                    });
+                },
+                railStart() {
+                    if (this._railRaf || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+                    let last = performance.now();
+                    const step = (now) => {
+                        const dt = Math.min(64, now - last); last = now;
+                        const rail = this.$refs.rail;
+                        if (!rail || !this.railLoop) { this._railRaf = null; return; }
+                        const playerOpen = !!document.querySelector('[x-data="exercisePlayer()"] .fixed:not([style*="display: none"])');
+                        if (!this.railHold && now > this._railTouchUntil && !document.hidden && !playerOpen) {
+                            // keep a float position (browsers round scrollLeft); resync if the user moved it
+                            if (Math.abs(rail.scrollLeft - this._railPos) > 2) this._railPos = rail.scrollLeft;
+                            this._railPos -= 0.03 * dt;   // content drifts right: later cards appear from the left
+                            rail.scrollLeft = this._railPos;
+                        }
+                        this._railRaf = requestAnimationFrame(step);
+                    };
+                    this._railRaf = requestAnimationFrame(step);
+                },
+                railStop() { if (this._railRaf) cancelAnimationFrame(this._railRaf); this._railRaf = null; },
+                railTouch() { this._railTouchUntil = performance.now() + 3500; },
+                railWrap() {
+                    const rail = this.$refs.rail, W = this._railW;
+                    if (!rail || !this.railLoop || !W) return;
+                    if (rail.scrollLeft < W * 0.5) rail.scrollLeft += W;
+                    else if (rail.scrollLeft > W * 1.5 + 0.5 * W) rail.scrollLeft -= W;
+                },
+                railNudge(px) { this.railTouch(); this.$refs.rail.scrollBy({ left: px, behavior: 'smooth' }); },
+
+                // ---- clickable exercise notifications (bell + pop-up) ----
+                seenEx: (() => { try { return JSON.parse(localStorage.getItem('ep_ex_seen') || '[]'); } catch (e) { return []; } })(),
+                exNotifs() {
+                    return this.exList.filter(e => !e.attempts).map(e => ({
+                        exId: e.id, key: 'exn' + e.id, title: 'تمرين جديد: ' + e.title,
+                        message: [e.group_name, e.time_limit_minutes ? e.time_limit_minutes + ' دقيقة' : '', e.due_at ? 'حتى ' + this.formatDate(e.due_at) : ''].filter(Boolean).join(' · ') + ' — اضغط للبدء'
+                    }));
+                },
+                exUnseen() { return this.exNotifs().filter(n => !this.seenEx.includes(n.exId)); },
+                markExSeen(id) {
+                    const ids = id ? [id] : this.exNotifs().map(n => n.exId);
+                    this.seenEx = Array.from(new Set(this.seenEx.concat(ids)));
+                    try { localStorage.setItem('ep_ex_seen', JSON.stringify(this.seenEx.slice(-200))); } catch (e) { /* private mode */ }
+                },
+                openExercise(id) { this.markExSeen(id); window.dispatchEvent(new CustomEvent('play-exercise', { detail: { id } })); },
                 async loadExerciseList() {
                     try {
                         const { data, error } = await sb.rpc('exercise_my_list');
-                        if (!error) this.exList = data || [];
+                        if (!error) { this.exList = data || []; this.$nextTick(() => this.railRefresh()); }
+                        const want = new URLSearchParams(location.search).get('exercise');
+                        if (want && this.exList.some(e => e.id === want)) { history.replaceState(null, '', location.pathname); this.openExercise(want); }
                     } catch (e) { /* migration not installed yet */ }
                 },
                 todoCount() { return this.homework.filter(h => !h.done).length + this.exList.filter(e => !e.attempts).length; },
@@ -1890,8 +1967,25 @@ html[dir="ltr"] .ep-pane { direction: ltr; }
         }
     </script>
 
+    <!-- New-exercise pop-up (click opens that exercise) -->
+    <div x-show="exUnseen().length && gateStatus === 'ok'" x-cloak x-transition.opacity.duration.400ms class="fixed top-20 inset-x-0 z-[55] flex justify-center px-4 pointer-events-none">
+        <div class="pointer-events-auto w-full max-w-md rounded-2xl bg-white shadow-2xl border border-flag-red/30 overflow-hidden ep-pop">
+            <div class="flex items-stretch">
+                <button @click="openExercise(exUnseen()[0]?.exId)" class="flex-1 min-w-0 flex items-center gap-3 p-4 text-start hover:bg-red-50/60 transition-colors">
+                    <span class="h-11 w-11 shrink-0 rounded-xl bg-flag-red text-white flex items-center justify-center ep-ring"><i class="fas fa-pen-ruler"></i></span>
+                    <span class="min-w-0">
+                        <span class="block text-sm font-bold truncate" x-text="exUnseen()[0]?.title"></span>
+                        <span class="block text-xs text-flag-ink/60 truncate" x-text="exUnseen()[0]?.message"></span>
+                        <span x-show="exUnseen().length > 1" class="block text-[11px] text-flag-red mt-0.5">+<span x-text="exUnseen().length - 1"></span> <span>تمارين أخرى</span></span>
+                    </span>
+                </button>
+                <button @click="markExSeen(exUnseen()[0]?.exId)" class="px-4 text-flag-ink/40 hover:text-flag-ink" aria-label="close"><i class="fas fa-xmark"></i></button>
+            </div>
+        </div>
+    </div>
+
     <!-- Exercise player (teacher exercises) -->
-    <div x-data="exercisePlayer()" x-init="init()">
+    <div x-data="exercisePlayer()">
       <div x-show="open" x-cloak class="fixed inset-0 z-[70] bg-black/70 flex items-end sm:items-center justify-center sm:p-4" @keydown.escape.window="open && close()">
         <div class="relative bg-white w-full sm:max-w-3xl h-[100dvh] sm:h-[92vh] sm:rounded-2xl flex flex-col overflow-hidden shadow-2xl">
           <div class="flex items-center gap-3 px-4 py-3 border-b border-black/10 bg-flag-cream/40">
