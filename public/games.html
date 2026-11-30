@@ -333,7 +333,8 @@ function gamesApp() {
         { id:'article_rush',     name:'سباق الأدوات',   desc:'der / die / das — اختر أداة التعريف بسرعة', icon:'fas fa-bolt',        color:'#DC0212', de:true },
         { id:'word_match',       name:'مطابقة الكلمات', desc:'صِل كل كلمة بمعناها',                      icon:'fas fa-link',        color:'#042A97' },
         { id:'speed_quiz',       name:'اختبار السرعة',  desc:'اختر المعنى الصحيح قبل انتهاء الوقت',      icon:'fas fa-stopwatch',   color:'#0d9488' },
-        { id:'sentence_builder', name:'ترتيب الجمل',    desc:'رتّب الكلمات لتكوين جملة صحيحة',           icon:'fas fa-puzzle-piece',color:'#7c3aed' }
+        { id:'sentence_builder', name:'ترتيب الجمل',    desc:'رتّب الكلمات لتكوين جملة صحيحة',           icon:'fas fa-puzzle-piece',color:'#7c3aed' },
+        { id:'word_hunt',        name:'مطاردة الكلمات', desc:'لعبة مغامرات: اقفز، اسحق الوحوش، وافتح البوابات بحل ألغاز اللغة', icon:'fas fa-dragon', color:'#ea580c', de:true }
     ];
     const ITEM_SECONDS = 10;           // per-question timer for article rush / speed quiz
     const PAIR_COLORS = ['#3B82F6','#DC0212','#16a34a','#f59e0b','#7c3aed','#0d9488','#db2777','#64748b'];
@@ -357,7 +358,7 @@ function gamesApp() {
         get cur() { return this.items[this.idx] || null; },
         content: { words: {}, sentences: {} },
         // game_start needs >=5 words (word games) or >=3 sentences (sentence builder) at the chosen level
-        playable(id, l) { const c = this.content; return id === 'sentence_builder' ? (c.sentences[l] || 0) >= 3 : (c.words[l] || 0) >= 5; },
+        playable(id, l) { const c = this.content; if (id === 'word_hunt') return (c.words[l] || 0) >= 5 && (c.sentences[l] || 0) >= 1; return id === 'sentence_builder' ? (c.sentences[l] || 0) >= 3 : (c.words[l] || 0) >= 5; },
         hasAnyLevel(id) { return ['A1','A2','B1','B2','C1'].some(l => this.playable(id, l)); },
         get visibleGames() { return GAMES.filter(g => (!g.de || this.track === 'de') && this.hasAnyLevel(g.id)); },
         async loadContent() {
@@ -455,12 +456,23 @@ function gamesApp() {
                 this.game = gameId; this.session = data.session_id; this.items = data.items || []; this.glosses = data.glosses || [];
                 this.total = this.items.length; this.idx = 0; this.attempts = []; this.pairs = {}; this.pairTimes = {};
                 this.pickedWord = this.pickedGloss = null; this.result = null;
+                if (gameId === 'word_hunt') { this.launchHunt(); return; }
                 this.view = 'play';
                 window.scrollTo(0, 0);
                 if (gameId === 'word_match') this.t0 = Date.now();
                 else if (gameId === 'sentence_builder') this.loadSentence();
                 else this.nextItem();
             } finally { this.loading = false; }
+        },
+        launchHunt() {
+            this.view = 'hunt'; this.hunt = true;
+            const sid = this.session;
+            this._wj = Wortjagd.start({
+                items: this.items,
+                check: async (id, answer) => { const { data, error } = await sb.rpc('game_check', { p_session: sid, p_id: String(id), p_answer: answer }); if (error) throw error; return data === true; },
+                onFinish: (attempts) => { this.attempts = attempts; this.hunt = false; this._wj = null; this.finish(); },
+                onQuit: () => { this.hunt = false; this._wj = null; this.view = 'hub'; this.loadStats(); }
+            });
         },
         nextItem() { this.t0 = Date.now(); this.startTimer(); },
         startTimer() {
@@ -550,6 +562,7 @@ function gamesApp() {
     };
 }
 </script>
+<script src="assets/js/wortjagd.js"></script>
 <script src="assets/js/ep-scrolllock.js" defer></script>
 </body>
 </html>
