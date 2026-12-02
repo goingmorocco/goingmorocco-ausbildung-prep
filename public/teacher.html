@@ -80,7 +80,7 @@
       </div>
       <div class="flex items-center gap-4">
         <a x-show="isAdmin" :href="'admin.html'" class="text-sm text-flag-ink/60 hover:text-flag-red"><i class="fas fa-arrow-right"></i> رجوع</a>
-        <button @click="logout()" class="text-sm text-flag-ink/60 hover:text-flag-red" title="تسجيل الخروج"><i class="fas fa-sign-out-alt"></i> تسجيل الخروج</button>
+        <button @click="logout()" class="text-sm text-flag-ink/60 hover:text-flag-red p-2 -m-2" title="تسجيل الخروج" aria-label="تسجيل الخروج"><i class="fas fa-sign-out-alt"></i> <span class="hidden sm:inline">تسجيل الخروج</span></button>
       </div>
     </div>
   </header>
@@ -92,11 +92,11 @@
 
     <div class="grid lg:grid-cols-3 gap-6">
       <!-- Groups column -->
-      <aside class="lg:col-span-1 space-y-4 min-w-0">
+      <aside class="lg:col-span-1 space-y-4 min-w-0 order-2 lg:order-1">
         <button @click="current = null; loadHome()" class="w-full de-card px-4 py-3 text-start font-bold text-sm flex items-center gap-2" :class="!current ? 'ring-2 ring-flag-red' : ''"><i class="fas fa-house text-flag-red"></i> الرئيسية</button>
         <div class="de-card p-4">
           <h2 class="font-bold mb-3">المجموعات</h2>
-          <p x-show="!groups.length" class="text-sm text-flag-ink/50">لا توجد مجموعات بعد.</p>
+          <p x-show="!groups.length" class="text-sm text-flag-ink/50" x-text="isAdmin ? 'لا توجد مجموعات بعد — أنشئ أولى مجموعاتك من النموذج أدناه.' : 'لم تُسند إليك أي مجموعة بعد. تواصل مع الإدارة لإسناد مجموعتك.'"></p>
           <div class="space-y-2">
             <template x-for="g in groups" :key="g.id">
               <button @click="selectGroup(g)" class="w-full text-start px-3 py-2.5 rounded-xl border text-sm transition-colors"
@@ -176,8 +176,43 @@
       </aside>
 
       <!-- Detail column -->
-      <section class="lg:col-span-2 space-y-6 min-w-0">
+      <section class="lg:col-span-2 space-y-6 min-w-0 order-1 lg:order-2">
         <div x-show="!current" class="space-y-6 min-w-0">
+          <!-- Welcome -->
+          <div x-show="home" class="de-card p-5">
+            <div class="flex flex-wrap items-center justify-between gap-3">
+              <div class="min-w-0">
+                <h2 class="text-lg font-bold" x-text="greeting()"></h2>
+                <p class="text-xs text-flag-ink/50 mt-0.5" x-text="todayLabel()"></p>
+              </div>
+              <div class="flex flex-wrap gap-2 text-xs">
+                <span class="px-3 py-1.5 rounded-full bg-flag-cream"><i class="fas fa-video text-flag-red"></i> <span x-text="todaySessions() ? (todaySessions() + ' حصص اليوم') : 'لا حصص اليوم'"></span></span>
+                <span class="px-3 py-1.5 rounded-full" :class="toReviewCount() ? 'bg-amber-50 text-amber-800 font-semibold' : 'bg-emerald-50 text-emerald-700'"><i class="fas fa-check-double"></i> <span x-text="toReviewCount() ? (toReviewCount() + ' بانتظار التصحيح') : 'لا شيء بانتظار التصحيح'"></span></span>
+              </div>
+            </div>
+          </div>
+
+          <!-- First-steps checklist (hidden once everything is done, or dismissed) -->
+          <div x-show="home && showChecklist()" x-cloak class="de-card p-5 border-s-4 border-flag-red">
+            <div class="flex items-center justify-between gap-2 mb-1">
+              <h3 class="font-bold"><i class="fas fa-flag-checkered text-flag-red"></i> ابدأ في 4 خطوات</h3>
+              <button @click="hideChecklist()" class="text-xs text-flag-ink/50 hover:text-flag-red">إخفاء</button>
+            </div>
+            <div class="h-1.5 rounded-full bg-black/5 overflow-hidden mb-3"><div class="h-full bg-flag-red transition-all" :style="'width:' + (checklistDone() / 4 * 100) + '%'"></div></div>
+            <div class="space-y-2">
+              <template x-for="st in checklist()" :key="st.key">
+                <div class="flex items-center gap-3 rounded-xl border border-black/10 px-3 py-2.5 text-sm" :class="st.done ? 'bg-emerald-50/50' : ''">
+                  <i class="fas text-base" :class="st.done ? 'fa-circle-check text-emerald-600' : 'fa-circle text-flag-ink/20'"></i>
+                  <div class="flex-1 min-w-0">
+                    <div class="font-semibold" :class="st.done && 'line-through text-flag-ink/40'" x-text="st.label"></div>
+                    <div x-show="!st.done" class="text-xs text-flag-ink/50" x-text="st.hint"></div>
+                  </div>
+                  <button x-show="!st.done && !!st.action" @click="st.action()" class="text-xs px-3 py-1.5 rounded-full border border-black/15 hover:bg-flag-cream font-semibold whitespace-nowrap" x-text="st.cta"></button>
+                </div>
+              </template>
+            </div>
+          </div>
+
           <!-- Quick actions -->
           <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
             <template x-for="a in [['session','fa-video','حصة جديدة'],['hw','fa-book-bookmark','واجب جديد'],['ex','fa-pen-ruler','تمرين جديد'],['grade','fa-check-double','تصحيح']]" :key="a[0]">
@@ -224,7 +259,8 @@
             <!-- This week -->
             <div class="de-card p-5">
               <h3 class="font-bold mb-3"><i class="fas fa-calendar-week text-flag-red"></i> جدول الأسبوع</h3>
-              <p x-show="!home.week.length" class="text-sm text-flag-ink/50">لا توجد حصص في الأيام الثمانية القادمة. استخدم «حصة جديدة» (مع التكرار الأسبوعي).</p>
+              <p x-show="!home.week.length" class="text-sm text-flag-ink/50 mb-2">لا توجد حصص في الأيام الثمانية القادمة. استخدم «حصة جديدة» (مع التكرار الأسبوعي).</p>
+              <button x-show="!home.week.length" @click="quick('session')" class="text-xs px-3 py-1.5 rounded-full border border-black/15 hover:bg-flag-cream font-semibold"><i class="fas fa-plus text-flag-red"></i> حصة جديدة</button>
               <template x-for="d in weekDays()" :key="d.key">
                 <div class="mb-3 last:mb-0">
                   <div class="text-xs font-bold text-flag-ink/60 mb-1.5" x-text="d.label"></div>
@@ -248,7 +284,7 @@
             <!-- Insights, one card per group (each in its own language) -->
             <div class="de-card p-5">
               <h3 class="font-bold mb-3"><i class="fas fa-chart-simple text-flag-red"></i> نظرة على المجموعات</h3>
-              <p x-show="!home.groups.length" class="text-sm text-flag-ink/50">لا توجد مجموعات نشطة بعد.</p>
+              <p x-show="!home.groups.length" class="text-sm text-flag-ink/50" x-text="isAdmin ? 'لا توجد مجموعات نشطة بعد — أنشئ مجموعة من العمود الجانبي.' : 'لم تُسند إليك مجموعة نشطة بعد — تواصل مع الإدارة.'"></p>
               <div class="grid sm:grid-cols-2 gap-3">
                 <template x-for="g in home.groups" :key="g.id">
                   <button @click="openGroup(g.id)" class="text-start rounded-xl border border-black/10 p-4 hover:bg-flag-cream">
@@ -319,6 +355,7 @@
             <div class="de-card p-5">
               <div class="flex flex-wrap items-center justify-between gap-2">
                 <div>
+                  <button @click="current = null; loadHome(); window.scrollTo({ top: 0, behavior: 'smooth' })" class="lg:hidden mb-2 text-xs px-3 py-1.5 rounded-full border border-black/15 hover:bg-flag-cream"><i class="fas fa-house text-flag-red"></i> الرئيسية</button>
                   <h2 class="text-lg font-bold" x-text="current.name"></h2>
                   <p class="text-xs text-flag-ink/50" x-text="'المدرّس: ' + (teacherName || 'غير معيّن')"></p>
                 </div>
@@ -1082,7 +1119,7 @@ function teacherApp() {
     },
     newGroup: { name: '', level: '', track: 'de' }, teacherEmail: '', assignEmail: '', enrollEmail: '',
     form: { title: '', starts: '', duration: 60, url: '', notes: '', repeat: 1 },
-    home: null, homeErr: '', homeLoading: false, resOpen: false, wqPending: 0,
+    home: null, homeErr: '', homeLoading: false, resOpen: false, wqPending: 0, hasExercise: false, onboardHidden: false,
     async loadHome() {
       this.homeLoading = true; this.homeErr = '';
       const { data, error } = await sb.rpc('teacher_home');
@@ -1090,7 +1127,25 @@ function teacherApp() {
       if (error) { console.error('home', error); this.homeErr = 'تعذّر تحميل الرئيسية: ' + (error.message || ''); return; }
       this.home = data;
       this.loadWq();
+      try { const r = await sb.from('exercises').select('id', { count: 'exact', head: true }); this.hasExercise = !r.error && (r.count || 0) > 0; } catch (_) {}
     },
+    firstName() { const n = ((this.user && this.user.full_name) || '').trim(); return n ? n.split(/\s+/)[0] : ''; },
+    greeting() { const h = new Date().getHours(); return (h < 12 ? 'صباح الخير' : h < 18 ? 'مساء الخير' : 'مساء النور') + (this.firstName() ? '، ' + this.firstName() : '') + ' 👋'; },
+    todayLabel() { return new Date().toLocaleDateString('ar-MA-u-nu-latn', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }); },
+    todaySessions() { const t = new Date().toDateString(); return ((this.home && this.home.week) || []).filter(s => new Date(s.starts_at).toDateString() === t).length; },
+    toReviewCount() { return ((this.home && this.home.to_grade) || []).length + (this.wqPending || 0); },
+    checklist() {
+      const g = (this.home && this.home.groups) || [], hasG = this.groups.length > 0;
+      return [
+        { key: 'group', label: 'مجموعة مُسندة إليك', done: hasG, hint: this.isAdmin ? 'أنشئ مجموعة من النموذج في العمود الجانبي.' : 'تواصل مع الإدارة لإسناد مجموعتك الأولى.', cta: '', action: null },
+        { key: 'students', label: 'سجّل طلابك في المجموعة', done: g.some(x => x.students > 0), hint: 'افتح مجموعتك وأدخل بريد كل طالب في «تسجيل طالب».', cta: 'افتح المجموعة', action: hasG ? () => this.openGroup(this.groups[0].id) : null },
+        { key: 'session', label: 'حدّد أول حصة مباشرة', done: !!(this.home && this.home.week && this.home.week.length), hint: 'أضف رابط الحصة وموعدها (يمكنك تكرارها أسبوعيًا).', cta: 'حصة جديدة', action: hasG ? () => this.quick('session') : null },
+        { key: 'exercise', label: 'انشر أول تمرين', done: this.hasExercise, hint: 'أنشئ تمرينًا (اختيار من متعدد أو كتابة) ليظهر للطلاب.', cta: 'تمرين جديد', action: hasG ? () => this.quick('ex') : null }
+      ];
+    },
+    checklistDone() { return this.checklist().filter(x => x.done).length; },
+    showChecklist() { return !this.onboardHidden && this.checklistDone() < 4; },
+    hideChecklist() { this.onboardHidden = true; try { localStorage.setItem('ep_teacher_onboard_hidden', '1'); } catch (_) {} },
     async loadWq() {
       const { data, error } = await sb.rpc('writing_review_queue', { p_filter: 'pending' });
       this.wqPending = error ? 0 : (data || []).length;
@@ -1130,6 +1185,7 @@ function teacherApp() {
     },
 
     async init() {
+      try { this.onboardHidden = localStorage.getItem('ep_teacher_onboard_hidden') === '1'; } catch (_) {}
       window.addEventListener('exercise-saved', () => { if (this.current) this.loadExercises(); this.say('تم حفظ التمرين'); });
       const { data: { session } } = await sb.auth.getSession();
       if (!session) { window.location.href = 'index.html'; return; }
@@ -1155,6 +1211,7 @@ function teacherApp() {
     },
 
     async selectGroup(g) {
+      if (window.innerWidth < 1024) window.scrollTo({ top: 0, behavior: 'smooth' });
       this.current = g; this.openSession = null; this.attendance = [];
       this.hw.track = g.track || 'de'; if (this.hw.kind === 'test') this.loadHwTests();
       this.res.track = g.track || this.res.track;
