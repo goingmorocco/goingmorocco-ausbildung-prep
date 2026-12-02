@@ -150,6 +150,13 @@
                         <button class="g-chip" :class="tab==='more' && 'on'" @click="tab='more'; loadEmbeds()"><i class="fas fa-puzzle-piece"></i> ألعاب إضافية</button>
                     </div>
 
+                    <a x-show="tab==='games'" href="spelling.html" class="de-card rounded-2xl p-4 mb-4 flex items-center gap-4 hover:shadow-lg transition-shadow" style="border:2px solid #DC0212">
+                        <span class="h-12 w-12 rounded-xl flex items-center justify-center text-xl text-white shrink-0" style="background:#DC0212"><i class="fas fa-pen-nib"></i></span>
+                        <span class="flex-1"><span class="block font-extrabold">مختبر الإملاء <span class="text-[10px] bg-flag-red text-white rounded-full px-2 py-0.5 align-middle">جديد</span></span>
+                        <span class="block text-sm text-flag-ink/60">تدرّب على كتابة الكلمات والجمل بشكل صحيح — من السهل إلى الصعب</span></span>
+                        <i class="fas fa-chevron-left text-flag-ink/30"></i>
+                    </a>
+
                     <!-- games -->
                     <div x-show="tab==='games'" class="grid sm:grid-cols-2 gap-4">
                         <template x-for="g in visibleGames" :key="g.id">
