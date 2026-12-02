@@ -92,11 +92,17 @@ header = """-- English test library (track = 'en'): IELTS Academic + General Tra
 -- All content is original practice material written for EuroPass Academy.
 
 """
-seen = set()
-for t in TESTS:
-    assert t['test_type'] not in seen, t['test_type']
-    seen.add(t['test_type'])
-sql = header + "\n".join(emit(t) for t in TESTS)
-open(OUT, 'w', encoding='utf-8').write(sql)
-full = [t for t in TESTS if not t['is_skill_practice']]
-print(len(TESTS), 'tests,', len(full), 'full mocks,', sum(total_q(t) for t in TESTS), 'questions ->', os.path.abspath(OUT))
+def build(tests, header, out):
+    seen = set()
+    for t in tests:
+        assert t['test_type'] not in seen, t['test_type']
+        seen.add(t['test_type'])
+    sql = header + "\n".join(emit(t) for t in tests)
+    open(out, 'w', encoding='utf-8').write(sql)
+    return sql
+
+
+if __name__ == '__main__':
+    build(TESTS, header, OUT)
+    full = [t for t in TESTS if not t['is_skill_practice']]
+    print(len(TESTS), 'tests,', len(full), 'full mocks,', sum(total_q(t) for t in TESTS), 'questions ->', os.path.abspath(OUT))
