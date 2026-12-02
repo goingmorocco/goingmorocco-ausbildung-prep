@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>كتاباتي - EuroPass Academy</title>
+    <meta name="description" content="نصوصك الكتابية ودرجاتها وملاحظات المعلم">
+    <meta name="robots" content="noindex, nofollow">
+
+    <link rel="icon" type="image/x-icon" href="favicon.ico">
+
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+      tailwind.config = {
+        theme: {
+          extend: {
+            colors: {
+              flag: {
+                black: '#06226E', blacksoft: '#0A2F8A', charcoal: '#0B3AA8',
+                red: '#DC0212', redbright: '#F0202F', reddeep: '#B00010',
+                blue: '#042A97', bluebright: '#3B82F6', blueddeep: '#1D4ED8',
+                gold: '#DC0212', goldbright: '#F0202F', golddeep: '#B00010',
+                accent: '#DC0212', accentbright: '#F0202F', accentdeep: '#B00010',
+                cream: '#FFFFFF', paper: '#FFFFFF', ink: '#0F172A'
+              }
+            },
+            fontFamily: {
+              arabic: ['Cairo', 'sans-serif'],
+              mono: ['"JetBrains Mono"', 'monospace']
+            }
+          }
+        }
+      }
+    </script>
+
+    <script src="assets/js/i18n-dict.js"></script>
+    <script src="assets/js/i18n.js"></script>
+    <link rel="stylesheet" href="assets/css/style.css">
+    <link rel="stylesheet" href="assets/css/responsive.css">
+
+    <!-- Supabase client (must load before Alpine, since x-init calls into it) -->
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="assets/js/supabase-client.js"></script>
+
+    <script defer src="https://unpkg.com/alpinejs@3.x.x/dist/cdn.min.js"></script>
+    <style>[x-cloak]{display:none !important;}</style>
+<link rel="stylesheet" href="assets/css/ep-flags.css">
+</head>
+<body class="font-arabic de-paper-bg text-flag-ink antialiased min-h-screen" x-data="writingsApp()" x-init="init()">
+
+<div x-show="!authChecked" class="min-h-screen flex items-center justify-center de-dark-bg text-white"><i class="fas fa-circle-notch fa-spin text-2xl"></i></div>
+
+<template x-if="authChecked && user">
+  <div>
+    <header class="sticky top-0 z-30 de-light-bg border-b border-black/5 shadow-sm">
+      <div class="max-w-4xl mx-auto px-4 h-16 flex items-center justify-between gap-3">
+        <a href="dashboard.html" class="flex items-center gap-3">
+          <span class="de-stamp de-stamp-onlight h-10 w-10 text-xs"><i class="fas fa-feather-pointed"></i></span>
+          <span class="font-semibold">كتاباتي</span>
+        </a>
+        <div class="flex items-center gap-3 text-sm">
+          <a href="schreiben.html" class="text-flag-red font-medium"><i class="fas fa-pen"></i> <span class="hidden sm:inline">كتابة جديدة</span></a>
+          <a href="dashboard.html" class="text-flag-ink/60 hover:text-flag-red"><i class="fas fa-arrow-right"></i> <span class="hidden sm:inline">لوحة التحكم</span></a>
+        </div>
+      </div>
+    </header>
+
+    <main class="max-w-4xl mx-auto px-4 py-8">
+      <div x-show="loading" class="text-center py-16 text-flag-ink/40"><i class="fas fa-circle-notch fa-spin text-xl"></i></div>
+      <p x-show="err" x-cloak class="text-sm text-red-700 mb-4" x-text="err"></p>
+
+      <div x-show="!loading && !err && list.length === 0" x-cloak class="de-card p-10 text-center">
+        <i class="fas fa-feather-pointed text-3xl text-flag-ink/30 mb-4"></i>
+        <h2 class="font-bold mb-1">لم تكتب أي نص بعد</h2>
+        <p class="text-sm text-flag-ink/60 mb-5">ستظهر هنا نصوصك مع تصحيح الذكاء الاصطناعي ودرجة معلّمك وملاحظاته.</p>
+        <a href="schreiben.html" class="de-btn de-btn-primary text-sm px-6 py-2.5">ابدأ تدريب الكتابة</a>
+      </div>
+
+      <template x-if="!loading && list.length">
+        <div>
+          <div class="grid grid-cols-3 gap-3 mb-5 text-center">
+            <div class="de-card p-3"><div class="text-xl font-bold font-mono" x-text="list.length"></div><div class="text-[11px] text-flag-ink/50">نصوص</div></div>
+            <div class="de-card p-3"><div class="text-xl font-bold font-mono" x-text="reviewedCount()"></div><div class="text-[11px] text-flag-ink/50">راجعها المعلم</div></div>
+            <div class="de-card p-3"><div class="text-xl font-bold font-mono" x-text="avg() == null ? '—' : avg()"></div><div class="text-[11px] text-flag-ink/50">متوسط الدرجات</div></div>
+          </div>
+
+          <div class="flex flex-wrap gap-2 mb-4 text-xs">
+            <template x-for="f in [['all','الكل'],['reviewed','راجعها المعلم'],['pending','تصحيح آلي فقط']]" :key="f[0]">
+              <button @click="filter = f[0]" class="px-3 py-1.5 rounded-full border" :class="filter === f[0] ? 'bg-flag-black text-white border-flag-black' : 'border-black/15 bg-white'" x-text="f[1]"></button>
+            </template>
+          </div>
+
+          <p x-show="!shown().length" x-cloak class="text-sm text-flag-ink/50 py-8 text-center">لا توجد نصوص في هذا التصنيف.</p>
+
+          <div class="space-y-3">
+            <template x-for="w in shown()" :key="w.id">
+              <article class="de-card overflow-hidden">
+                <button @click="toggle(w)" class="w-full text-start p-4 flex items-start gap-4">
+                  <div class="flex-shrink-0 text-center w-16">
+                    <div class="text-2xl font-bold font-mono" dir="ltr" x-text="final(w) == null ? '—' : final(w)"></div>
+                    <div class="text-[10px] text-flag-ink/40">/ 100</div>
+                  </div>
+                  <div class="flex-1 min-w-0">
+                    <div class="flex flex-wrap items-center gap-2 mb-1">
+                      <h3 class="font-bold text-sm" x-text="w.test_title"></h3>
+                      <span class="text-base" x-text="flag(w.track)"></span>
+                      <span class="text-[11px] px-2 py-0.5 rounded-full" :class="w.reviewed_at ? 'bg-emerald-100 text-emerald-800' : 'bg-violet-100 text-violet-800'" x-text="w.reviewed_at ? 'راجعها المعلم' : 'تصحيح آلي فقط'"></span>
+                    </div>
+                    <p class="text-xs text-flag-ink/50 mb-1" x-text="dayOf(w.created_at) + ' · ' + w.words + ' كلمة'"></p>
+                    <p class="text-sm text-flag-ink/70 line-clamp-2" dir="auto" x-text="w.preview"></p>
+                  </div>
+                  <i class="fas text-xs text-flag-ink/40 mt-2" :class="openId === w.id ? 'fa-chevron-up' : 'fa-chevron-down'"></i>
+                </button>
+
+                <div x-show="openId === w.id" x-cloak class="border-t border-black/5 p-4 space-y-4">
+                  <div x-show="detailLoading" class="text-center text-flag-ink/40"><i class="fas fa-circle-notch fa-spin"></i></div>
+                  <template x-if="detail && detail.id === w.id">
+                    <div class="space-y-4">
+                      <div class="rounded-xl p-4 text-center" :class="detail.teacher ? 'bg-emerald-50 border border-emerald-200' : 'bg-violet-50 border border-violet-200'">
+                        <div class="text-xs mb-1" :class="detail.teacher ? 'text-emerald-800' : 'text-violet-800'" x-text="detail.teacher ? 'درجة المعلم' : 'تصحيح الذكاء الاصطناعي (بانتظار مراجعة المعلم)'"></div>
+                        <div class="grid grid-cols-4 gap-2 text-xs">
+                          <div><div class="font-mono text-xl font-bold" x-text="(detail.teacher || detail.ai).overall ?? '—'"></div>الإجمالي</div>
+                          <div><div class="font-mono text-xl font-bold" x-text="(detail.teacher || detail.ai).task ?? '—'"></div>المهمة</div>
+                          <div><div class="font-mono text-xl font-bold" x-text="(detail.teacher || detail.ai).range ?? '—'"></div>التعبير</div>
+                          <div><div class="font-mono text-xl font-bold" x-text="(detail.teacher || detail.ai).grammar ?? '—'"></div>القواعد</div>
+                        </div>
+                      </div>
+                      <div x-show="detail.teacher && detail.teacher.feedback">
+                        <div class="text-xs font-bold text-flag-ink/60 mb-1"><i class="fas fa-user-tie"></i> ملاحظات المعلم</div>
+                        <p class="text-sm text-flag-ink/80 whitespace-pre-wrap" dir="auto" x-text="detail.teacher && detail.teacher.feedback"></p>
+                      </div>
+                      <div x-show="detail.ai && detail.ai.feedback">
+                        <div class="text-xs font-bold text-flag-ink/60 mb-1"><i class="fas fa-wand-magic-sparkles"></i> ملاحظات الذكاء الاصطناعي</div>
+                        <p class="text-sm text-flag-ink/70 whitespace-pre-wrap" x-text="detail.ai && detail.ai.feedback"></p>
+                      </div>
+                      <div x-show="detail.prompt">
+                        <div class="text-xs font-bold text-flag-ink/60 mb-1">المطلوب</div>
+                        <p class="text-sm text-flag-ink/70 whitespace-pre-wrap" dir="auto" x-text="detail.prompt"></p>
+                      </div>
+                      <div>
+                        <div class="text-xs font-bold text-flag-ink/60 mb-1">نصّك</div>
+                        <div class="rounded-xl border border-black/10 p-3 text-[15px] leading-8 whitespace-pre-wrap break-words" dir="auto" x-text="detail.text"></div>
+                      </div>
+                    </div>
+                  </template>
+                </div>
+              </article>
+            </template>
+          </div>
+        </div>
+      </template>
+    </main>
+  </div>
+</template>
+
+<script>
+function writingsApp() {
+  return {
+    user: null, authChecked: false, loading: true, err: '', list: [], filter: 'all',
+    openId: null, detail: null, detailLoading: false,
+
+    async init() {
+      const { data: { session } } = await sb.auth.getSession();
+      if (!session) { window.location.href = 'index.html'; return; }
+      try {
+        const profile = await sbGetProfile(session.user.id);
+        if (profile.role === 'admin') { window.location.href = 'teacher.html'; return; }
+        this.user = profile; this.authChecked = true;
+        await this.load();
+        const id = new URLSearchParams(location.search).get('id');
+        const w = id && this.list.find(x => x.id === id);
+        if (w) this.toggle(w);
+      } catch (e) { console.error(e); this.authChecked = true; this.loading = false; this.err = 'تعذّر التحميل'; }
+    },
+
+    async load() {
+      this.loading = true; this.err = '';
+      const { data, error } = await sb.rpc('writing_my_list');
+      this.loading = false;
+      if (error) { console.error(error); this.err = 'تعذّر تحميل كتاباتك'; return; }
+      this.list = data || [];
+    },
+
+    final(w) { return w.reviewed_at && w.teacher_score != null ? w.teacher_score : w.ai_score; },
+    reviewedCount() { return this.list.filter(w => w.reviewed_at).length; },
+    avg() { const v = this.list.map(w => this.final(w)).filter(x => x != null).map(Number); return v.length ? Math.round(v.reduce((a, b) => a + b, 0) / v.length) : null; },
+    shown() { return this.list.filter(w => this.filter === 'all' || (this.filter === 'reviewed' ? !!w.reviewed_at : !w.reviewed_at)); },
+    flag(t) { return { de: '🇩🇪', en: '🇬🇧', fr: '🇫🇷', es: '🇪🇸' }[t] || ''; },
+    dayOf(iso) { return new Date(iso).toLocaleDateString((window.epLocale || 'ar-MA') + '-u-nu-latn', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }); },
+
+    async toggle(w) {
+      if (this.openId === w.id) { this.openId = null; return; }
+      this.openId = w.id; this.detail = null; this.detailLoading = true;
+      const { data, error } = await sb.rpc('writing_my_review', { p_id: w.id });
+      if (this.openId !== w.id) return;
+      this.detailLoading = false;
+      if (error) { console.error(error); this.err = 'تعذّر فتح النص'; return; }
+      this.detail = data;
+    }
+  };
+}
+</script>
+</body>
+</html>
