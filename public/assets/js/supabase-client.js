@@ -220,6 +220,7 @@ function epTrack() {
 
 function epSetTrack(id) {
     try { localStorage.setItem('ep_track', id); } catch (e) { /* ignore */ }
+    try { window.dispatchEvent(new Event('ep-track-change')); } catch (e) { /* ignore */ }
 }
 
 // Returns null when the user_tracks table is not installed (migration not run yet).
