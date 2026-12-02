@@ -51,6 +51,7 @@
     <script src="assets/js/exercise-editor.js"></script>
     <script src="assets/js/exercise-grading.js"></script>
     <script src="assets/js/writing-review.js"></script>
+    <script src="assets/js/gradebook.js"></script>
     <script defer src="https://unpkg.com/alpinejs@3.x.x/dist/cdn.min.js"></script>
     <style>[x-cloak]{display:none !important;}</style>
 <link rel="stylesheet" href="assets/css/ep-flags.css">
@@ -275,8 +276,11 @@
             <div class="de-card p-5 min-w-0 overflow-hidden">
               <div class="flex items-center justify-between gap-2 mb-3">
                 <h3 class="font-bold"><i class="fas fa-chart-line text-flag-red"></i> تقدّم الطلاب <span class="text-xs font-normal text-flag-ink/40">(آخر 30 يومًا)</span></h3>
-                <span x-show="progress.length" class="text-xs px-2.5 py-1 rounded-full" :class="inactiveCount ? 'bg-red-50 text-red-700' : 'bg-emerald-50 text-emerald-700'"
-                      x-text="inactiveCount ? (inactiveCount + ' غير نشط') : 'الجميع نشط'"></span>
+                <span class="flex items-center gap-2">
+                  <span x-show="progress.length" class="text-xs px-2.5 py-1 rounded-full" :class="inactiveCount ? 'bg-red-50 text-red-700' : 'bg-emerald-50 text-emerald-700'"
+                        x-text="inactiveCount ? (inactiveCount + ' غير نشط') : 'الجميع نشط'"></span>
+                  <button x-show="progress.length" @click="window.dispatchEvent(new CustomEvent('open-gradebook', { detail: { groupId: current.id } }))" class="text-xs px-3 py-1.5 rounded-full border border-black/15 hover:bg-flag-cream font-semibold"><i class="fas fa-table-list text-flag-red"></i> دفتر الدرجات</button>
+                </span>
               </div>
               <p x-show="progressErr" class="text-sm text-red-700" x-text="progressErr"></p>
               <p x-show="!progressErr && progress.length === 0" class="text-sm text-flag-ink/50">لا يوجد طلاب مسجّلون في هذه المجموعة.</p>
@@ -489,6 +493,78 @@
       </section>
     </div>
   </main>
+
+    <!-- ================= Gradebook ================= -->
+    <div x-data="gradebook()">
+      <div x-show="open" x-cloak class="fixed inset-0 z-[60] bg-black/70 flex items-center justify-center p-2 sm:p-4">
+        <div class="bg-white rounded-2xl w-full max-w-[1400px] h-[94vh] flex flex-col overflow-hidden shadow-2xl">
+          <div class="flex items-center gap-3 px-4 py-3 border-b border-black/10 bg-flag-cream/40">
+            <div class="flex-1 min-w-0">
+              <div class="font-bold truncate"><i class="fas fa-table-list text-flag-red"></i> دفتر الدرجات <span x-show="gb" class="font-normal text-flag-ink/60" x-text="gb ? '— ' + gb.group.name : ''"></span></div>
+              <div class="text-xs text-flag-ink/50">التمارين المنشورة · الاختبارات والكتابة بلغة المجموعة · الواجبات · الحضور</div>
+            </div>
+            <select x-show="gb" x-model="sortBy" class="text-xs rounded-full border border-black/15 px-3 py-1.5 bg-white">
+              <option value="name">ترتيب: الاسم</option><option value="low">الأضعف أولًا</option><option value="ex">الأفضل أولًا</option>
+            </select>
+            <button x-show="gb && gb.students.length" @click="csv()" class="text-xs px-3 py-1.5 rounded-full border border-black/15 hover:bg-flag-cream font-semibold"><i class="fas fa-file-csv text-emerald-700"></i> تصدير CSV</button>
+            <button @click="open = false" class="h-9 w-9 rounded-full hover:bg-black/5 text-flag-ink/60"><i class="fas fa-xmark text-lg"></i></button>
+          </div>
+          <div x-show="loading" class="flex-1 flex items-center justify-center text-flag-ink/40"><i class="fas fa-circle-notch fa-spin text-2xl"></i></div>
+          <p x-show="err" class="p-6 text-sm text-red-700" x-text="err"></p>
+          <p x-show="gb && !gb.students.length" class="p-10 text-center text-flag-ink/50">لا يوجد طلاب في هذه المجموعة.</p>
+          <div x-show="gb && gb.students.length" class="flex-1 min-h-0 overflow-auto">
+            <table class="text-sm border-separate border-spacing-0 min-w-full">
+              <thead>
+                <tr class="text-xs text-flag-ink/60">
+                  <th class="sticky top-0 start-0 z-30 bg-white border-b border-e border-black/10 px-3 py-2 text-start min-w-[170px]">الطالب</th>
+                  <template x-for="e in (gb ? gb.exercises : [])" :key="e.id">
+                    <th class="sticky top-0 z-20 bg-white border-b border-black/10 px-2 py-2 min-w-[84px] max-w-[130px] font-semibold"><div class="line-clamp-2" :title="e.title" x-text="e.title"></div><div class="text-[10px] font-normal text-flag-ink/40">تمرين</div></th>
+                  </template>
+                  <th class="sticky top-0 z-20 bg-flag-cream border-b border-black/10 px-2 py-2 min-w-[80px]">معدل التمارين</th>
+                  <th class="sticky top-0 z-20 bg-white border-b border-black/10 px-2 py-2 min-w-[90px]">الاختبارات</th>
+                  <th class="sticky top-0 z-20 bg-white border-b border-black/10 px-2 py-2 min-w-[90px]">الكتابة</th>
+                  <th class="sticky top-0 z-20 bg-white border-b border-black/10 px-2 py-2 min-w-[80px]">الواجبات</th>
+                  <th class="sticky top-0 z-20 bg-white border-b border-black/10 px-2 py-2 min-w-[80px]">الحضور</th>
+                </tr>
+              </thead>
+              <tbody>
+                <template x-for="s in rows()" :key="s.id">
+                  <tr class="hover:bg-flag-cream/40">
+                    <td class="sticky start-0 z-10 bg-white border-b border-e border-black/5 px-3 py-2 font-semibold"><div class="truncate max-w-[200px]" dir="auto" x-text="s.name"></div></td>
+                    <template x-for="e in (gb ? gb.exercises : [])" :key="e.id">
+                      <td class="border-b border-black/5 px-2 py-2 text-center font-mono">
+                        <template x-if="cell(s, e.id)">
+                          <span class="inline-block min-w-[3rem] rounded-md px-2 py-1" :class="cell(s, e.id).st === 'graded' ? tone(pct(cell(s, e.id).s, cell(s, e.id).m)) : 'bg-violet-50 text-violet-700'" :title="fmt(cell(s, e.id).s) + ' / ' + fmt(cell(s, e.id).m)"
+                                x-text="cell(s, e.id).st === 'graded' ? (pct(cell(s, e.id).s, cell(s, e.id).m) + '%') : '⏳'"></span>
+                        </template>
+                        <span x-show="!cell(s, e.id)" class="text-flag-ink/25">—</span>
+                      </td>
+                    </template>
+                    <td class="border-b border-black/5 px-2 py-2 text-center font-mono bg-flag-cream/40"><span class="inline-block min-w-[3rem] rounded-md px-2 py-1 font-bold" :class="tone(exAvg(s))" x-text="exAvg(s) == null ? '—' : exAvg(s) + '%'"></span></td>
+                    <td class="border-b border-black/5 px-2 py-2 text-center font-mono"><span class="inline-block min-w-[3rem] rounded-md px-2 py-1" :class="tone(s.tests_avg)" x-text="s.tests_n ? (s.tests_avg + '%') : '—'"></span><div class="text-[10px] text-flag-ink/40" x-text="s.tests_n ? (s.tests_n + ' اختبار') : ''"></div></td>
+                    <td class="border-b border-black/5 px-2 py-2 text-center font-mono"><span class="inline-block min-w-[3rem] rounded-md px-2 py-1" :class="tone(s.writing_avg)" x-text="s.writing_n ? s.writing_avg : '—'"></span><div class="text-[10px]" :class="s.writing_pending ? 'text-amber-700 font-semibold' : 'text-flag-ink/40'" x-text="s.writing_pending ? (s.writing_pending + ' بانتظار المراجعة') : (s.writing_n ? (s.writing_n + ' نص') : '')"></div></td>
+                    <td class="border-b border-black/5 px-2 py-2 text-center font-mono" x-text="gb.hw_total ? (s.hw_done + '/' + gb.hw_total) : '—'"></td>
+                    <td class="border-b border-black/5 px-2 py-2 text-center font-mono"><span x-text="gb.sessions_total ? (s.att + '/' + gb.sessions_total) : '—'"></span></td>
+                  </tr>
+                </template>
+              </tbody>
+              <tfoot>
+                <tr class="text-xs font-bold bg-flag-cream/60">
+                  <td class="sticky start-0 bottom-0 z-10 bg-flag-cream border-t border-e border-black/10 px-3 py-2">متوسط المجموعة</td>
+                  <template x-for="e in (gb ? gb.exercises : [])" :key="e.id"><td class="sticky bottom-0 bg-flag-cream border-t border-black/10 px-2 py-2 text-center font-mono" x-text="colAvg(e.id) == null ? '—' : colAvg(e.id) + '%'"></td></template>
+                  <td class="sticky bottom-0 bg-flag-cream border-t border-black/10 px-2 py-2 text-center font-mono" x-text="allExAvg() == null ? '—' : allExAvg() + '%'"></td>
+                  <td class="sticky bottom-0 bg-flag-cream border-t border-black/10 px-2 py-2 text-center font-mono" x-text="fieldAvg('tests_avg') == null ? '—' : fieldAvg('tests_avg') + '%'"></td>
+                  <td class="sticky bottom-0 bg-flag-cream border-t border-black/10 px-2 py-2 text-center font-mono" x-text="fieldAvg('writing_avg') == null ? '—' : fieldAvg('writing_avg')"></td>
+                  <td class="sticky bottom-0 bg-flag-cream border-t border-black/10 px-2 py-2"></td>
+                  <td class="sticky bottom-0 bg-flag-cream border-t border-black/10 px-2 py-2"></td>
+                </tr>
+              </tfoot>
+            </table>
+            <p class="p-3 text-[11px] text-flag-ink/50">⏳ = تم التسليم وبانتظار تصحيح المعلم · لا تُحسب النتائج غير المصحّحة في المعدل · الكتابة: درجة المعلم إن وُجدت وإلا تصحيح الذكاء الاصطناعي</p>
+          </div>
+        </div>
+      </div>
+    </div>
 
     <!-- ================= Writing review queue (Schreiben) ================= -->
     <div x-data="writingReview()">
