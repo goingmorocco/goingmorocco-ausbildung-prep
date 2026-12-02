@@ -1122,6 +1122,48 @@ html[dir="ltr"] .ep-pane { direction: ltr; }
         </div>
     </div>
 
+    <!-- ============ Writing review (teacher's grade for a Schreiben text) ============ -->
+    <div x-show="wr" x-cloak x-transition class="fixed inset-0 z-50 flex items-center justify-center bg-flag-black/60 backdrop-blur-sm p-3" @keydown.escape.window="closeWritingReview()">
+        <div class="de-card w-full max-w-xl max-h-[92vh] overflow-y-auto" @click.outside="closeWritingReview()">
+            <div class="de-flag-ribbon"></div>
+            <div class="p-5 space-y-4">
+                <div x-show="wr && wr.loading" class="text-center py-10 text-flag-ink/40"><i class="fas fa-circle-notch fa-spin"></i></div>
+                <template x-if="wr && !wr.loading">
+                    <div class="space-y-4">
+                        <div class="flex items-start gap-3">
+                            <div class="flex-1 min-w-0">
+                                <div class="text-xs text-flag-ink/50">مراجعة الكتابة</div>
+                                <h3 class="font-bold text-flag-ink" x-text="wr.test_title"></h3>
+                            </div>
+                            <button @click="closeWritingReview()" class="h-8 w-8 rounded-full hover:bg-black/5 text-flag-ink/50"><i class="fas fa-xmark"></i></button>
+                        </div>
+                        <div class="rounded-xl p-4 text-center" :class="wr.teacher ? 'bg-emerald-50 border border-emerald-200' : 'bg-violet-50 border border-violet-200'">
+                            <div class="text-xs mb-1" :class="wr.teacher ? 'text-emerald-800' : 'text-violet-800'" x-text="wr.teacher ? 'درجة المعلم' : 'تصحيح الذكاء الاصطناعي (بانتظار مراجعة المعلم)'"></div>
+                            <div class="font-mono text-3xl font-bold" dir="ltr"><span x-text="(wr.teacher || wr.ai).overall ?? '—'"></span><span class="text-base text-flag-ink/40"> / 100</span></div>
+                            <div class="grid grid-cols-3 gap-2 mt-3 text-xs">
+                                <div><div class="font-mono font-bold" x-text="(wr.teacher || wr.ai).task ?? '—'"></div>المهمة</div>
+                                <div><div class="font-mono font-bold" x-text="(wr.teacher || wr.ai).range ?? '—'"></div>التعبير</div>
+                                <div><div class="font-mono font-bold" x-text="(wr.teacher || wr.ai).grammar ?? '—'"></div>القواعد</div>
+                            </div>
+                        </div>
+                        <div x-show="wr.teacher && wr.teacher.feedback">
+                            <div class="text-xs font-bold text-flag-ink/60 mb-1"><i class="fas fa-user-tie"></i> ملاحظات المعلم</div>
+                            <p class="text-sm text-flag-ink/80 whitespace-pre-wrap" dir="auto" x-text="wr.teacher && wr.teacher.feedback"></p>
+                        </div>
+                        <div x-show="wr.ai && wr.ai.feedback">
+                            <div class="text-xs font-bold text-flag-ink/60 mb-1"><i class="fas fa-wand-magic-sparkles"></i> ملاحظات الذكاء الاصطناعي</div>
+                            <p class="text-sm text-flag-ink/70 whitespace-pre-wrap" x-text="wr.ai && wr.ai.feedback"></p>
+                        </div>
+                        <div>
+                            <div class="text-xs font-bold text-flag-ink/60 mb-1">نصّك</div>
+                            <div class="rounded-xl border border-black/10 p-3 text-[15px] leading-8 whitespace-pre-wrap break-words" dir="auto" x-text="wr.text"></div>
+                        </div>
+                    </div>
+                </template>
+            </div>
+        </div>
+    </div>
+
     <!-- ============ Notification lightbox (text-only notifications) ============ -->
     <div x-show="viewingNotification" x-cloak x-transition class="fixed inset-0 z-50 flex items-center justify-center bg-flag-black/60 backdrop-blur-sm p-4">
         <div class="de-card w-full max-w-md overflow-hidden" @click.outside="closeNotification()">
@@ -1176,7 +1218,7 @@ html[dir="ltr"] .ep-pane { direction: ltr; }
                 isFreeTier: false,
                 freeTestsUsed: 0,
                 showUpgradePrompt: false,
-                notifications: [], unreadNotifCount: 0, viewingNotification: null,
+                notifications: [], unreadNotifCount: 0, viewingNotification: null, wr: null, wrErr: '',
 
                 subscription: null,
                 testAttempts: [],
@@ -1496,6 +1538,7 @@ html[dir="ltr"] .ep-pane { direction: ltr; }
                         this.loadPerformanceReport();
                         if (this.isFreeTier) this.loadFreeQuota();
                         this.loadNotifications();
+                        try { const wid = new URLSearchParams(location.search).get('writing'); if (wid) this.openWritingReview(wid); } catch (_) {}
                     } catch (e) {
                         console.error('Error loading dashboard data:', e);
                         this.showToast('تعذّر تحميل بعض بيانات لوحة التحكم');
@@ -1551,6 +1594,16 @@ html[dir="ltr"] .ep-pane { direction: ltr; }
                 },
 
                 closeNotification() { this.viewingNotification = null; },
+
+                async openWritingReview(id) {
+                    if (this.wr) return;
+                    this.wrErr = ''; this.wr = { loading: true };
+                    const { data, error } = await sb.rpc('writing_my_review', { p_id: id });
+                    if (error) { this.wr = null; this.showToast('تعذّر فتح مراجعة الكتابة'); return; }
+                    this.wr = data;
+                    try { history.replaceState(null, '', location.pathname); } catch (_) {}
+                },
+                closeWritingReview() { this.wr = null; },
 
                 async clearAllNotifications() {
                     const previous = this.notifications;

@@ -50,6 +50,7 @@
     <script src="assets/js/ep-sanitize.js"></script>
     <script src="assets/js/exercise-editor.js"></script>
     <script src="assets/js/exercise-grading.js"></script>
+    <script src="assets/js/writing-review.js"></script>
     <script defer src="https://unpkg.com/alpinejs@3.x.x/dist/cdn.min.js"></script>
     <style>[x-cloak]{display:none !important;}</style>
 <link rel="stylesheet" href="assets/css/ep-flags.css">
@@ -194,8 +195,13 @@
             <!-- Needs attention -->
             <div class="de-card p-5">
               <h3 class="font-bold mb-3"><i class="fas fa-bell text-flag-red"></i> يحتاج انتباهك</h3>
-              <p x-show="!home.to_grade.length && !home.quiet.length" class="text-sm text-emerald-700"><i class="fas fa-circle-check"></i> لا شيء معلّق. أحسنت!</p>
+              <p x-show="!home.to_grade.length && !home.quiet.length && !wqPending" class="text-sm text-emerald-700"><i class="fas fa-circle-check"></i> لا شيء معلّق. أحسنت!</p>
               <div class="space-y-2">
+                <button x-show="wqPending > 0" @click="window.dispatchEvent(new CustomEvent('open-writing-queue'))" class="w-full flex items-center gap-3 text-start rounded-xl border border-amber-200 bg-amber-50/60 px-3 py-2.5 text-sm hover:bg-amber-50">
+                  <i class="fas fa-feather-pointed text-amber-700"></i>
+                  <span class="flex-1 min-w-0 font-semibold">كتابات الطلاب (Schreiben)</span>
+                  <span class="text-xs font-semibold text-amber-800" x-text="wqPending + ' بانتظار المراجعة'"></span>
+                </button>
                 <template x-for="t in home.to_grade" :key="t.exercise_id">
                   <button @click="gradeEx(t)" class="w-full flex items-center gap-3 text-start rounded-xl border border-amber-200 bg-amber-50/60 px-3 py-2.5 text-sm hover:bg-amber-50">
                     <i class="fas fa-pen-to-square text-amber-700"></i>
@@ -483,6 +489,108 @@
       </section>
     </div>
   </main>
+
+    <!-- ================= Writing review queue (Schreiben) ================= -->
+    <div x-data="writingReview()">
+      <div x-show="open" x-cloak class="fixed inset-0 z-[60] bg-black/70 flex items-center justify-center p-2 sm:p-4">
+        <div class="bg-white rounded-2xl w-full max-w-[1300px] h-[94vh] flex flex-col overflow-hidden shadow-2xl">
+          <div class="flex items-center gap-3 px-4 py-3 border-b border-black/10 bg-flag-cream/40">
+            <div class="flex-1 min-w-0">
+              <div class="font-bold"><i class="fas fa-feather-pointed text-flag-red"></i> مراجعة الكتابة (Schreiben)</div>
+              <div class="text-xs text-flag-ink/50">يصحّح الذكاء الاصطناعي أولًا، وأنت تعتمد الدرجة النهائية للطالب</div>
+            </div>
+            <button @click="open = false" class="h-9 w-9 rounded-full hover:bg-black/5 text-flag-ink/60"><i class="fas fa-xmark text-lg"></i></button>
+          </div>
+          <div class="flex-1 min-h-0 grid lg:grid-cols-[320px_minmax(0,1fr)]">
+            <!-- list -->
+            <div class="border-e border-black/10 overflow-y-auto" :class="cur ? 'hidden lg:block' : 'block'">
+              <div class="flex gap-1 p-2 text-xs">
+                <button @click="setFilter('pending')" class="flex-1 py-1.5 rounded-full border" :class="filter==='pending' ? 'bg-flag-black text-white border-flag-black' : 'border-black/15'">بانتظار المراجعة</button>
+                <button @click="setFilter('reviewed')" class="flex-1 py-1.5 rounded-full border" :class="filter==='reviewed' ? 'bg-flag-black text-white border-flag-black' : 'border-black/15'">تمت مراجعتها</button>
+                <button @click="setFilter('all')" class="flex-1 py-1.5 rounded-full border" :class="filter==='all' ? 'bg-flag-black text-white border-flag-black' : 'border-black/15'">الكل</button>
+              </div>
+              <div x-show="loading" class="p-6 text-center text-flag-ink/40"><i class="fas fa-circle-notch fa-spin"></i></div>
+              <p x-show="err && !cur" class="p-4 text-sm text-red-700" x-text="err"></p>
+              <p x-show="!loading && !list.length && !err" class="p-6 text-center text-sm text-flag-ink/40" x-text="filter==='pending' ? 'لا توجد كتابات بانتظار المراجعة. أحسنت!' : 'لا توجد كتابات.'"></p>
+              <template x-for="r in list" :key="r.id">
+                <button @click="pick(r)" class="w-full text-start px-4 py-3 border-b border-black/5 hover:bg-flag-cream/60" :class="sel && sel.id===r.id && 'bg-red-50'">
+                  <div class="flex items-center gap-2">
+                    <span class="flex-1 min-w-0 truncate text-sm font-semibold" x-text="r.student_name || '—'"></span>
+                    <span class="text-[11px] px-2 py-0.5 rounded-full" :class="r.reviewed_at ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'" x-text="r.reviewed_at ? 'تمت المراجعة' : 'بانتظار المراجعة'"></span>
+                  </div>
+                  <div class="text-xs text-flag-ink/60 mt-1 truncate"><span x-text="flag(r.track)"></span> <span x-text="r.test_title"></span></div>
+                  <div class="flex justify-between text-xs text-flag-ink/50 mt-1">
+                    <span x-text="(r.group_name || '') + ' · ' + when(r.created_at)"></span>
+                    <span dir="ltr" class="font-mono"><span x-text="r.words"></span> كلمة · <span x-text="r.reviewed_at ? r.teacher_score : (r.ai_score != null ? 'AI ' + r.ai_score : '—')"></span></span>
+                  </div>
+                </button>
+              </template>
+            </div>
+
+            <!-- one submission -->
+            <div class="overflow-y-auto p-4 space-y-4 min-w-0" :class="cur ? 'block' : 'hidden lg:block'">
+              <p x-show="!cur && msg" class="text-sm text-emerald-700" x-text="msg"></p>
+              <p x-show="!cur && !sel" class="text-center text-flag-ink/40 pt-16">اختر كتابة من القائمة.</p>
+              <p x-show="sel && !cur && !err" class="text-center text-flag-ink/40 pt-16"><i class="fas fa-circle-notch fa-spin"></i></p>
+              <p x-show="cur === null && sel && err" class="text-sm text-red-700" x-text="err"></p>
+              <template x-if="cur">
+                <div class="space-y-4">
+                  <div class="flex items-center gap-2">
+                    <button @click="cur=null; sel=null" class="lg:hidden text-sm px-3 py-1 rounded-full border border-black/15"><i class="fas fa-chevron-right text-xs"></i> القائمة</button>
+                    <div class="flex-1 min-w-0">
+                      <div class="font-bold truncate" x-text="cur.student_name"></div>
+                      <div class="text-xs text-flag-ink/50 truncate"><span x-text="flag(cur.track)"></span> <span x-text="cur.test_title"></span> · <span x-text="when(cur.created_at)"></span></div>
+                    </div>
+                    <span x-show="cur.teacher && cur.teacher.reviewed_at" class="text-[11px] px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800">تمت المراجعة</span>
+                  </div>
+
+                  <div class="rounded-xl border border-black/10">
+                    <button @click="showPrompt = !showPrompt" class="w-full flex items-center gap-2 px-3 py-2 text-sm font-semibold text-start"><i class="fas fa-circle-question text-flag-red"></i> <span class="flex-1" x-text="cur.prompt_name || 'المطلوب'"></span> <i class="fas text-xs" :class="showPrompt ? 'fa-chevron-up' : 'fa-chevron-down'"></i></button>
+                    <div x-show="showPrompt" class="px-3 pb-3 text-sm text-flag-ink/80 whitespace-pre-wrap" dir="auto" x-text="(cur.instructions ? cur.instructions + '\n\n' : '') + (cur.prompt || '')"></div>
+                  </div>
+
+                  <div>
+                    <div class="text-xs font-bold text-flag-ink/60 mb-1">نص الطالب</div>
+                    <div class="rounded-xl border border-black/10 bg-white p-4 text-[15px] leading-8 whitespace-pre-wrap break-words" dir="auto" x-text="cur.text"></div>
+                  </div>
+
+                  <div class="rounded-xl border border-violet-200 bg-violet-50/50 p-3 space-y-2">
+                    <div class="text-xs font-bold text-violet-800"><i class="fas fa-wand-magic-sparkles"></i> تصحيح الذكاء الاصطناعي</div>
+                    <div class="grid grid-cols-4 gap-2 text-center text-xs">
+                      <div><div class="font-mono text-lg font-bold" x-text="cur.ai.overall ?? '—'"></div>الإجمالي</div>
+                      <div><div class="font-mono text-lg font-bold" x-text="cur.ai.task ?? '—'"></div>المهمة</div>
+                      <div><div class="font-mono text-lg font-bold" x-text="cur.ai.range ?? '—'"></div>التعبير</div>
+                      <div><div class="font-mono text-lg font-bold" x-text="cur.ai.grammar ?? '—'"></div>القواعد</div>
+                    </div>
+                    <p x-show="cur.ai.feedback" class="text-sm text-flag-ink/80 whitespace-pre-wrap" x-text="cur.ai.feedback"></p>
+                  </div>
+
+                  <div class="rounded-xl border border-black/10 p-3 space-y-3">
+                    <div class="text-xs font-bold text-flag-ink/60">درجتك (0–100)</div>
+                    <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                      <label class="text-xs">المهمة<input type="number" min="0" max="100" x-model.number="scores.task" @change="clamp('task')" dir="ltr" class="mt-1 w-full rounded-lg border border-black/15 px-2 py-2 font-mono text-center"></label>
+                      <label class="text-xs">التعبير<input type="number" min="0" max="100" x-model.number="scores.range" @change="clamp('range')" dir="ltr" class="mt-1 w-full rounded-lg border border-black/15 px-2 py-2 font-mono text-center"></label>
+                      <label class="text-xs">القواعد<input type="number" min="0" max="100" x-model.number="scores.grammar" @change="clamp('grammar')" dir="ltr" class="mt-1 w-full rounded-lg border border-black/15 px-2 py-2 font-mono text-center"></label>
+                      <label class="text-xs">الإجمالي <span class="text-flag-ink/40">(تلقائي)</span><input type="number" min="0" max="100" x-model="scores.overall" :placeholder="average()" dir="ltr" class="mt-1 w-full rounded-lg border border-black/15 px-2 py-2 font-mono text-center"></label>
+                    </div>
+                    <div>
+                      <div class="flex items-center justify-between mb-1"><span class="text-xs font-bold text-flag-ink/60">ملاحظاتك للطالب</span>
+                        <button x-show="cur.ai.feedback" @click="useAi()" class="text-xs text-violet-700 hover:underline">استخدم ملاحظات الذكاء الاصطناعي كبداية</button></div>
+                      <textarea x-model="feedback" rows="5" dir="auto" class="w-full rounded-xl border border-black/15 px-3 py-2 text-sm" placeholder="أضف تصحيحاتك وتشجيعك للطالب…"></textarea>
+                    </div>
+                    <p x-show="err" class="text-sm text-red-700" x-text="err"></p>
+                    <div class="flex items-center gap-3">
+                      <button @click="save()" :disabled="saving" class="de-btn de-btn-primary text-sm py-2.5 px-6 flex-1 disabled:opacity-50"><i class="fas fa-check"></i> <span x-text="saving ? 'جاري الحفظ…' : (cur.teacher && cur.teacher.reviewed_at ? 'تحديث الدرجة' : 'اعتماد الدرجة النهائية')"></span></button>
+                      <span class="font-mono text-lg font-bold" dir="ltr" x-text="finalScore() + ' / 100'"></span>
+                    </div>
+                  </div>
+                </div>
+              </template>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
 
     <!-- ================= Exercise results & grading ================= -->
     <div x-data="exerciseGrading()">
@@ -898,13 +1006,18 @@ function teacherApp() {
     },
     newGroup: { name: '', level: '', track: 'de' }, teacherEmail: '', assignEmail: '', enrollEmail: '',
     form: { title: '', starts: '', duration: 60, url: '', notes: '', repeat: 1 },
-    home: null, homeErr: '', homeLoading: false, resOpen: false,
+    home: null, homeErr: '', homeLoading: false, resOpen: false, wqPending: 0,
     async loadHome() {
       this.homeLoading = true; this.homeErr = '';
       const { data, error } = await sb.rpc('teacher_home');
       this.homeLoading = false;
       if (error) { console.error('home', error); this.homeErr = 'تعذّر تحميل الرئيسية: ' + (error.message || ''); return; }
       this.home = data;
+      this.loadWq();
+    },
+    async loadWq() {
+      const { data, error } = await sb.rpc('writing_review_queue', { p_filter: 'pending' });
+      this.wqPending = error ? 0 : (data || []).length;
     },
     daysAgo(iso) { return Math.max(1, Math.floor((Date.now() - new Date(iso).getTime()) / 86400000)); },
     hm(iso) { return new Date(iso).toLocaleTimeString('fr-MA', { hour: '2-digit', minute: '2-digit' }); },
@@ -929,6 +1042,7 @@ function teacherApp() {
       if (kind === 'grade') {
         const t = this.home && this.home.to_grade[0];
         if (t) return this.gradeEx(t);
+        if (this.wqPending) return window.dispatchEvent(new CustomEvent('open-writing-queue'));
         return this.say('لا توجد تسليمات بانتظار التصحيح');
       }
       if (!this.current) {
@@ -948,7 +1062,7 @@ function teacherApp() {
         this.user = p; this.isAdmin = p.role === 'admin';
         this.allowed = p.role === 'admin' || p.role === 'teacher';
         this.authChecked = true;
-        if (this.allowed) { await this.loadGroups(); this.loadResources(); this.loadHome(); window.addEventListener('exercise-graded', () => { if (!this.current) this.loadHome(); }); }
+        if (this.allowed) { await this.loadGroups(); this.loadResources(); this.loadHome(); window.addEventListener('exercise-graded', () => { if (!this.current) this.loadHome(); }); window.addEventListener('writing-reviewed', () => this.loadWq()); }
       } catch (e) { console.error(e); this.authChecked = true; }
     },
 
