@@ -255,7 +255,7 @@
             if (visible(q('[data-tour="welcome"]'))) {
                 clearInterval(t);
                 var first = false;
-                Promise.resolve(window.sb && sb.auth.getSession()).then(function (r) {
+                Promise.resolve(typeof sb !== 'undefined' && sb.auth ? sb.auth.getSession() : null).then(function (r) {
                     var u = r && r.data && r.data.session && r.data.session.user; if (u) uid = u.id;
                 }).catch(function () {}).then(function () {
                     addFab();
