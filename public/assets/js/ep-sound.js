@@ -91,8 +91,10 @@
         var fn = SOUNDS[name]; if (!fn) return;
         // browsers block audio until the student has tapped once; skip instead of queueing a late burst
         if (navigator.userActivation && !navigator.userActivation.hasBeenActive) return;
-        if (!ac()) return;
-        try { fn(); } catch (e) {}
+        var c = ac(); if (!c) return;
+        function run() { try { fn(); } catch (e) {} }
+        if (c.state === 'running') run();
+        else { var p; try { p = c.resume(); } catch (e) {} if (p && p.then) p.then(function () { if (c.state === 'running') run(); }).catch(function () {}); }   // phones suspend audio when idle
     }
     function setEnabled(v) {
         on = !!v;
@@ -105,7 +107,7 @@
     // ---- automatic click sounds (first tap also unlocks audio)
     document.addEventListener('click', function (e) {
         if (!on) { return; }
-        var t = e.target && e.target.closest ? e.target.closest('button, a[href], [role="button"], summary, label.cursor-pointer, .g-chip') : null;
+        var t = e.target && e.target.closest ? e.target.closest('button, a[href], [role="button"], summary, label.cursor-pointer, .g-chip, [\\@click], [x-on\\:click], [onclick], .cursor-pointer, input[type="checkbox"], input[type="radio"], select') : null;
         if (!t || t.disabled || t.getAttribute('aria-disabled') === 'true' || t.closest('[data-nosound]')) return;
         var now = Date.now(); if (now - lastTap < 60) return; lastTap = now;
         play(t.getAttribute('data-sound') || (t.classList && t.classList.contains('epa-tab') ? 'tick' : 'tap'));
