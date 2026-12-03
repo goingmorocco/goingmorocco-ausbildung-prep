@@ -240,6 +240,14 @@
         document.body.appendChild(b);
         return b;
     }
+    function modalOpen() {
+        var m = document.querySelectorAll('.fixed.inset-0');
+        for (var k = 0; k < m.length; k++) {
+            if (m[k].classList.contains('ept-block')) continue;
+            if (visible(m[k])) return true;       // hidden (x-show / x-cloak) modals have no size and do not count
+        }
+        return false;
+    }
     function boot() {
         var tries = 0;
         var t = setInterval(function () {
@@ -254,7 +262,13 @@
                     var done = false; try { done = localStorage.getItem(KEY + uid) === '1'; } catch (e) {}
                     if (!done) {
                         first = true;
-                        setTimeout(function () { if (!document.querySelector('.fixed.inset-0.z-50')) start(); }, 1100);
+                        // wait (up to ~2 min) until no other modal is on screen (e.g. the new-account "choose your language" picker)
+                        var waited = 0;
+                        var w = setInterval(function () {
+                            waited += 700;
+                            if (!modalOpen()) { clearInterval(w); setTimeout(function () { if (!modalOpen()) start(); }, 500); }
+                            else if (waited > 120000) clearInterval(w);
+                        }, 700);
                     } else {
                         var tip = document.createElement('div'); tip.className = 'ept-tip'; tip.textContent = 'جولة تعريفية 🤖';
                         document.body.appendChild(tip); setTimeout(function () { tip.remove(); }, 7200);
