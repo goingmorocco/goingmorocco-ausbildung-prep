@@ -151,6 +151,10 @@ function homeApp() {
             this._onScroll = () => this.onScroll();
             window.addEventListener('scroll', this._onScroll, { passive: true });
 
+            const q = new URLSearchParams(window.location.search);
+            const nextParam = window.epShare ? epShare.safeNext(q.get('next')) : '';
+            if (nextParam) { try { localStorage.setItem('ep_next', JSON.stringify({ p: nextParam, t: Date.now() })); } catch (e) { /* ignore */ } }
+
             const { data: { session } } = await sb.auth.getSession();
             if (session) {
                 try {
@@ -159,10 +163,15 @@ function homeApp() {
                     console.error('Failed to load profile:', e);
                 }
             }
+            // Already signed in (or just confirmed their e-mail) and arrived through a shared link: go straight to it
+            if (this.user && this.user.role !== 'admin' && this.user.role !== 'teacher' && this.user.membership_status !== 'rejected') {
+                const fromMail = /access_token|type=signup|[?&]code=/.test(location.hash + location.search);
+                if (nextParam || fromMail) { const go = this.takeNext(); if (go) { window.location.replace(go); return; } }
+            }
             this.loadLatestPosts();
 
             if (!this.user) {
-                const q = new URLSearchParams(window.location.search);
+                if (nextParam && !q.get('signup')) this.$nextTick(() => this.openLogin());
                 if (q.get('signup') === '1') this.$nextTick(() => this.openSignup());
                 else if (q.get('login') === '1') this.$nextTick(() => this.openLogin());
             }
@@ -289,7 +298,19 @@ function homeApp() {
         homeFor(profile) {
             if (profile.role === 'admin') return 'admin.html';
             if (profile.role === 'teacher') return 'teacher.html';
-            return 'dashboard.html';
+            return this.takeNext() || 'dashboard.html';
+        },
+
+        // A shared link (index.html?next=dashboard.html?test=...) survives login/sign-up/e-mail confirmation.
+        takeNext() {
+            try {
+                const raw = localStorage.getItem('ep_next');
+                if (!raw) return '';
+                const o = JSON.parse(raw);
+                localStorage.removeItem('ep_next');
+                if (!o || Date.now() - o.t > 3 * 24 * 3600 * 1000) return '';
+                return window.epShare ? epShare.safeNext(o.p) : '';
+            } catch (e) { return ''; }
         },
 
         async register(u) {
@@ -327,7 +348,7 @@ function homeApp() {
                 }
                 if (data.session) {
                     this.showSuccessModal('تم إنشاء حسابك', 'مرحبًا بك! جارٍ تحويلك إلى لوحة التحكم...');
-                    setTimeout(() => { window.location.href = 'dashboard.html'; }, 1200);
+                    setTimeout(() => { window.location.href = this.takeNext() || 'dashboard.html'; }, 1200);
                 } else {
                     this.showSuccessModal('تم إنشاء حسابك', 'أرسلنا رسالة تأكيد إلى بريدك الإلكتروني. افتح الرابط الموجود فيها (تحقق من الرسائل غير المرغوب فيها أيضًا) ثم سجّل الدخول.');
                 }

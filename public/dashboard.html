@@ -52,6 +52,7 @@
 
     <!-- Supabase client (must load before Alpine, since x-init calls into it) -->
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="assets/js/ep-share.js"></script>
     <script src="assets/js/supabase-client.js"></script>
 
     <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
@@ -518,9 +519,12 @@ html[dir="ltr"] .ep-pane { direction: ltr; }
                                 <p class="text-xs text-flag-ink/40 font-mono mb-5">
                                     <i class="fas fa-list-check"></i> <span x-text="test.trial_question_count"></span> سؤال بنفس بنية وأقسام الاختبار الرسمي
                                 </p>
-                                <button x-show="!isFreeTier" @click="startTest(test)" class="de-btn de-btn-primary w-full text-sm py-2.5">
+                                <div class="flex gap-2" x-show="!isFreeTier">
+                                <button @click="startTest(test)" class="de-btn de-btn-primary flex-1 text-sm py-2.5">
                                     <i class="fas fa-play"></i> ابدأ الاختبار
                                 </button>
+                                <button @click="shareTest(test)" class="de-btn text-sm py-2.5 px-4" style="background:#EEEAE0;color:#0F172A;" title="مشاركة رابط الاختبار" aria-label="مشاركة رابط الاختبار"><i class="fas fa-share-nodes"></i></button>
+                                </div>
                                 <button x-show="isFreeTier" x-cloak @click="showUpgradePrompt = true" class="de-btn w-full text-sm py-2.5" style="background:#EEEAE0;color:#0F172A;">
                                     <i class="fas fa-lock"></i> اشترك للوصول
                                 </button>
@@ -1286,7 +1290,7 @@ html[dir="ltr"] .ep-pane { direction: ltr; }
                 async init() {
                     const { data: { session } } = await sb.auth.getSession();
                     if (!session) {
-                        window.location.href = 'index.html';
+                        window.location.href = epShare.loginHref();
                         return;
                     }
                     try {
@@ -1308,6 +1312,7 @@ html[dir="ltr"] .ep-pane { direction: ltr; }
                             if (this.isFreeTier) this.loadFreeQuota();
                             this.loadHomework();
                             this.loadExerciseList();
+                            this.openSharedTest();
                             this.loadGameCounts();
                             let rz; window.addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(() => this.railRefresh(), 250); });
                             window.addEventListener('exercise-player-closed', () => this.loadExerciseList());
@@ -1424,6 +1429,15 @@ html[dir="ltr"] .ep-pane { direction: ltr; }
                     if (String(id).startsWith('hw')) { const h = this.homework.find(x => 'hw' + x.id === id); if (h && !h.locked) this.openHomework(h); return; }
                     window.dispatchEvent(new CustomEvent('play-exercise', { detail: { id } }));
                 },
+                // Shared link: dashboard.html?test=<id> opens that test right away
+                openSharedTest() {
+                    const id = new URLSearchParams(location.search).get('test');
+                    if (!id || !/^[0-9a-f-]{36}$/i.test(id)) return;
+                    try { history.replaceState(null, '', location.pathname); } catch (_) {}
+                    this.startTest({ id });
+                },
+                shareTest(test) { epShare.open('test', { id: test.id }, test.title); },
+
                 async loadExerciseList() {
                     try {
                         const { data, error } = await sb.rpc('exercise_my_list');

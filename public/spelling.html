@@ -37,6 +37,7 @@
     <link rel="stylesheet" href="assets/css/responsive.css">
 
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="assets/js/ep-share.js"></script>
     <script src="assets/js/supabase-client.js"></script>
 
     <script defer src="https://unpkg.com/alpinejs@3.x.x/dist/cdn.min.js"></script>
@@ -84,7 +85,7 @@
                     <span class="de-stamp de-stamp-onlight h-16 w-16 text-xs mx-auto mb-5"><i class="fas fa-pen-nib"></i></span>
                     <h1 class="text-xl font-bold mb-3">سجّل الدخول للتدرّب</h1>
                     <p class="text-sm text-flag-ink/60 leading-relaxed mb-6">مختبر الإملاء متاح للأعضاء — إنشاء الحساب مجاني ويمنحك تجربة مجانية.</p>
-                    <a href="index.html" class="de-btn de-btn-primary w-full text-sm py-3"><i class="fas fa-user-plus"></i> تسجيل الدخول / إنشاء حساب</a>
+                    <a :href="epShare.loginHref()" class="de-btn de-btn-primary w-full text-sm py-3"><i class="fas fa-user-plus"></i> تسجيل الدخول / إنشاء حساب</a>
                 </div>
             </div>
         </div>
@@ -166,6 +167,7 @@
 
                     <div class="space-y-3">
                         <template x-for="g in GAMES" :key="g.id">
+                            <div class="relative">
                             <button class="de-card rounded-2xl p-4 w-full text-start flex items-center gap-4 transition active:scale-[.99]"
                                     :class="!playable(g.id) && 'opacity-50'" @click="start(g.id)" :disabled="loading">
                                 <span class="h-14 w-14 rounded-2xl flex items-center justify-center text-white text-2xl shrink-0" :style="'background:'+g.color"><i :class="g.icon"></i></span>
@@ -176,6 +178,8 @@
                                 </span>
                                 <i class="fas fa-chevron-left text-flag-ink/30"></i>
                             </button>
+                            <button type="button" class="absolute top-2 left-2 h-8 w-8 rounded-full bg-white/90 border border-black/10 text-flag-ink/60 hover:text-flag-blue text-sm" title="مشاركة رابط" aria-label="مشاركة رابط" @click.stop="epShare.open('spelling', { game: g.id, track: track, level: lvl, mode: mode }, g.name)"><i class="fas fa-share-nodes"></i></button>
+                            </div>
                         </template>
                     </div>
                     <p class="text-xs text-flag-ink/50 text-center mt-5 leading-relaxed">النقاط تُحتسب على الخادم وتُضاف إلى XP ولوحة المتصدرين في الألعاب. كل خطأ يُسجَّل لتتمكن لاحقًا من مراجعة «كلماتي الصعبة».</p>
@@ -427,6 +431,8 @@ function spellingApp() {
                 if (EP_TRACKS.some(t => t.id === q.get('track')) && this.myTracks.some(t => t.id === q.get('track'))) { this.track = q.get('track'); epSetTrack(this.track); await this.loadStats(); }
                 if (['A1','A2','B1','B2','C1'].includes(q.get('level')) && !this.levelLocked(q.get('level'))) this.lvl = q.get('level');
                 if (MODES.some(m => m.id === q.get('mode'))) this.mode = q.get('mode');
+                const dl = q.get('game');
+                if (GAMES.some(g => g.id === dl)) { history.replaceState(null, '', 'spelling.html'); this.start(dl); }
             } catch (e) { console.error(e); this.authChecked = true; }
         },
         async loadStats() {

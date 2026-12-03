@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <script src="assets/js/ep-loader.js"></script>
+    <link rel="manifest" href="manifest.webmanifest">
+    <meta name="theme-color" content="#042A97">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-title" content="EuroPass">
+    <meta name="apple-mobile-web-app-status-bar-style" content="default">
+    <link rel="apple-touch-icon" href="images/apple-touch-icon.png">
+    <title>رابط مشاركة - EuroPass Academy</title>
+    <link rel="icon" type="image/x-icon" href="favicon.ico">
+
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+      tailwind.config = {
+        theme: { extend: {
+          colors: { flag: { black:'#06226E', red:'#DC0212', redbright:'#F0202F', blue:'#042A97', bluebright:'#3B82F6',
+                            gold:'#DC0212', cream:'#FFFFFF', ink:'#0F172A' } },
+          fontFamily: { arabic: ['Cairo','sans-serif'], mono: ['"JetBrains Mono"','monospace'] }
+        } }
+      }
+    </script>
+
+    <script src="assets/js/i18n-dict.js"></script>
+    <script src="assets/js/i18n.js"></script>
+    <link rel="stylesheet" href="assets/css/style.css">
+    <link rel="stylesheet" href="assets/css/responsive.css">
+
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="assets/js/ep-share.js"></script>
+    <script src="assets/js/supabase-client.js"></script>
+
+    <script defer src="https://unpkg.com/alpinejs@3.x.x/dist/cdn.min.js"></script>
+    <style>
+        [x-cloak]{display:none !important;}
+        .g-chip{padding:.4rem .9rem;border-radius:9999px;border:1.5px solid rgba(15,23,42,.15);font-weight:700;font-size:.85rem;background:#fff;transition:all .15s}
+        .g-chip.on{background:#042A97;color:#fff;border-color:#042A97}
+        .ltr{direction:ltr;unicode-bidi:isolate}
+        .sh-sel{width:100%;padding:.7rem .8rem;border-radius:.8rem;border:1.5px solid rgba(15,23,42,.18);background:#fff;font-weight:600}
+    </style>
+</head>
+<body class="font-arabic bg-flag-cream text-flag-ink" x-data="shareApp()" x-init="init()" data-no-sound-btn>
+<div x-show="!authChecked" class="min-h-screen flex items-center justify-center de-dark-bg text-white"><i class="fas fa-spinner fa-spin text-2xl"></i></div>
+
+<template x-if="authChecked && !ok">
+    <div class="min-h-screen de-dark-bg flex items-center justify-center p-4">
+        <div class="de-card w-full max-w-md p-8 text-center">
+            <h1 class="text-xl font-bold mb-3">هذه الصفحة للمدرّسين والإدارة</h1>
+            <a :href="user ? 'dashboard.html' : 'index.html'" class="de-btn de-btn-primary w-full text-sm py-3">العودة</a>
+        </div>
+    </div>
+</template>
+
+<template x-if="authChecked && ok">
+<div class="min-h-screen pb-16">
+    <header class="bg-flag-black text-white">
+        <div class="max-w-2xl mx-auto px-4 py-4 flex items-center justify-between">
+            <h1 class="font-extrabold text-lg"><i class="fas fa-share-nodes"></i> إنشاء رابط مشاركة</h1>
+            <a :href="user.role==='admin' ? 'admin.html' : 'teacher.html'" class="text-sm text-white/80 hover:text-white"><i class="fas fa-arrow-right"></i> رجوع</a>
+        </div>
+    </header>
+    <main class="max-w-2xl mx-auto px-4 py-6 space-y-5">
+        <p class="text-sm text-flag-ink/60 leading-relaxed">اختر ما تريد إرساله للطلاب، ثم انسخ الرابط أو أرسله مباشرة عبر واتساب. عند فتح الرابط يسجّل الطالب دخوله (أو ينشئ حسابه) ويُفتح له العنصر تلقائيًا.</p>
+
+        <div class="de-card rounded-2xl p-4 space-y-4">
+            <div>
+                <div class="text-xs font-bold text-flag-ink/50 mb-2">ماذا تريد أن تشارك؟</div>
+                <div class="flex flex-wrap gap-2">
+                    <template x-for="k in KINDS" :key="k.id"><button class="g-chip" :class="kind===k.id && 'on'" @click="setKind(k.id)" x-text="k.name"></button></template>
+                </div>
+            </div>
+
+            <div x-show="kind==='test'">
+                <div class="text-xs font-bold text-flag-ink/50 mb-2">اللغة</div>
+                <div class="flex flex-wrap gap-2 mb-3"><template x-for="t in EP_TRACKS" :key="t.id"><button class="g-chip" :class="track===t.id && 'on'" @click="track=t.id; pick=''" x-text="t.flag+' '+t.name"></button></template></div>
+                <select class="sh-sel" x-model="pick"><option value="">— اختر الاختبار —</option>
+                    <template x-for="t in tests.filter(x => x.track===track)" :key="t.id"><option :value="t.id" x-text="t.level+' · '+t.title"></option></template></select>
+                <p x-show="!loading && tests.filter(x => x.track===track).length===0" class="text-xs text-flag-ink/50 mt-2">لا توجد اختبارات لهذه اللغة.</p>
+            </div>
+
+            <div x-show="kind==='exercise'">
+                <select class="sh-sel" x-model="pick"><option value="">— اختر التمرين —</option>
+                    <template x-for="e in exercises" :key="e.id"><option :value="e.id" x-text="(e.group||'') + ' · ' + e.title + (e.is_published ? '' : ' (غير منشور)')"></option></template></select>
+                <p class="text-xs text-flag-ink/50 mt-2">التمرين يظهر فقط للطلاب المسجّلين في نفس المجموعة. أما من ليس في المجموعة فسيُفتح له لوحته فقط.</p>
+                <p x-show="!loading && exercises.length===0" class="text-xs text-flag-ink/50 mt-2">لا توجد تمارين بعد.</p>
+            </div>
+
+            <div x-show="kind==='game' || kind==='spelling'" class="space-y-3">
+                <div>
+                    <div class="text-xs font-bold text-flag-ink/50 mb-2">اللعبة</div>
+                    <select class="sh-sel" x-model="game"><template x-for="g in (kind==='game' ? GAMES : SPELL)" :key="g.id"><option :value="g.id" x-text="g.name"></option></template></select>
+                </div>
+                <div>
+                    <div class="text-xs font-bold text-flag-ink/50 mb-2">اللغة</div>
+                    <div class="flex flex-wrap gap-2"><template x-for="t in EP_TRACKS" :key="t.id"><button class="g-chip" :class="track===t.id && 'on'" @click="track=t.id" x-text="t.flag+' '+t.name"></button></template></div>
+                </div>
+                <div>
+                    <div class="text-xs font-bold text-flag-ink/50 mb-2">المستوى</div>
+                    <div class="flex flex-wrap gap-2"><template x-for="l in LEVELS" :key="l"><button class="g-chip" :class="level===l && 'on'" @click="level=l" x-text="l"></button></template></div>
+                </div>
+                <div x-show="kind==='spelling'">
+                    <div class="text-xs font-bold text-flag-ink/50 mb-2">الصعوبة</div>
+                    <div class="flex flex-wrap gap-2"><template x-for="m in MODES" :key="m.id"><button class="g-chip" :class="mode===m.id && 'on'" @click="mode=m.id" x-text="m.name"></button></template></div>
+                </div>
+            </div>
+        </div>
+
+        <div class="de-card rounded-2xl p-4 space-y-3" x-show="ready">
+            <div class="text-xs font-bold text-flag-ink/50">الرابط</div>
+            <input readonly class="ltr w-full text-xs p-3 rounded-xl border border-black/10 bg-slate-50" :value="link" @focus="$event.target.select()">
+            <div>
+                <div class="text-xs font-bold text-flag-ink/50 mb-1">رسالة واتساب الجاهزة</div>
+                <textarea class="w-full text-sm p-3 rounded-xl border border-black/10 bg-slate-50" rows="6" x-model="msgText"></textarea>
+            </div>
+            <div class="grid grid-cols-2 gap-2">
+                <a :href="epShare.wa(msgText)" target="_blank" rel="noopener" class="de-btn text-sm py-3 text-center" style="background:#16a34a;color:#fff"><i class="fab fa-whatsapp"></i> أرسل عبر واتساب</a>
+                <button class="de-btn de-btn-primary text-sm py-3" @click="copy(link,'تم نسخ الرابط ✓')"><i class="fas fa-link"></i> نسخ الرابط</button>
+                <button class="de-btn text-sm py-3 col-span-2" style="background:#EEEAE0;color:#0F172A" @click="copy(msgText,'تم نسخ الرسالة ✓')"><i class="fas fa-copy"></i> نسخ الرسالة كاملة</button>
+            </div>
+        </div>
+        <p x-show="!ready" class="text-center text-sm text-flag-ink/40">اختر عنصرًا لإظهار الرابط.</p>
+    </main>
+    <div x-show="toast" x-cloak class="fixed bottom-6 left-1/2 -translate-x-1/2 bg-flag-ink text-white text-sm font-semibold px-4 py-2 rounded-full z-50" x-text="toast"></div>
+</div>
+</template>
+
+<script>
+    const KINDS = [
+        { id:'test', name:'📝 اختبار' }, { id:'exercise', name:'✏️ تمرين' },
+        { id:'game', name:'🎮 لعبة' }, { id:'spelling', name:'🔤 مختبر الإملاء' }
+    ];
+    const GAMES = [
+        { id:'article_rush', name:'سباق الأدوات' }, { id:'word_match', name:'مطابقة الكلمات' }, { id:'speed_quiz', name:'اختبار السرعة' },
+        { id:'sentence_builder', name:'ترتيب الجمل' }, { id:'word_hunt', name:'مطاردة الكلمات' }
+    ];
+    const SPELL = [ { id:'spell_flash', name:'ومضة الذاكرة' }, { id:'spell_dictation', name:'إملاء' }, { id:'spell_letters', name:'حروف ناقصة' } ];
+    const MODES = [ { id:'easy', name:'🌱 سهل' }, { id:'medium', name:'⚡ متوسط' }, { id:'hard', name:'🔥 صعب' } ];
+    const LEVELS = ['A1','A2','B1','B2','C1'];
+    function shareApp() { return {
+        KINDS, GAMES, SPELL, MODES, LEVELS, EP_TRACKS,
+        user: null, ok: false, authChecked: false, loading: true, toast: '',
+        kind: 'test', track: 'de', level: 'A1', mode: 'easy', game: '', pick: '',
+        tests: [], exercises: [], msgText: '', _auto: '',
+        async init() {
+            try {
+                const { data: { session } } = await sb.auth.getSession();
+                if (session) {
+                    this.user = await sbGetProfile(session.user.id);
+                    this.ok = this.user.role === 'admin' || this.user.role === 'teacher';
+                }
+            } catch (e) { console.error(e); }
+            this.authChecked = true;
+            if (!this.ok) return;
+            const [t, e, g] = await Promise.all([
+                sb.from('tests').select('id,title,level,track').eq('is_active', true).order('level').order('title'),
+                sb.from('exercises').select('id,title,is_published,group_id').order('created_at', { ascending: false }),
+                sb.from('class_groups').select('id,name')
+            ]);
+            this.tests = t.data || [];
+            const gm = {}; (g.data || []).forEach(x => gm[x.id] = x.name);
+            this.exercises = (e.data || []).map(x => Object.assign({}, x, { group: gm[x.group_id] }));
+            this.loading = false;
+            this.$watch(() => this.link + '|' + this.titleText, () => this.syncMsg());
+            this.syncMsg();
+        },
+        setKind(k) { this.kind = k; this.pick = ''; this.game = k === 'game' ? GAMES[0].id : k === 'spelling' ? SPELL[0].id : ''; },
+        get ready() {
+            if (this.kind === 'test' || this.kind === 'exercise') return !!this.pick;
+            return !!this.game;
+        },
+        get titleText() {
+            if (this.kind === 'test') { const t = this.tests.find(x => x.id === this.pick); return t ? t.title : ''; }
+            if (this.kind === 'exercise') { const t = this.exercises.find(x => x.id === this.pick); return t ? t.title : ''; }
+            const l = this.kind === 'game' ? GAMES : SPELL; const g = l.find(x => x.id === this.game);
+            return g ? g.name + ' — ' + this.level : '';
+        },
+        get link() {
+            if (!this.ready) return '';
+            const p = { id: this.pick, game: this.game, track: this.track, level: this.level, mode: this.mode };
+            return epShare.url(this.kind, p);
+        },
+        syncMsg() { this.msgText = this.ready ? epShare.message(this.titleText, this.link) : ''; },
+        copy(text, m) { epShare.copy(text).then(() => this.say(m), () => this.say('انسخ يدويًا')); },
+        say(m) { this.toast = m; clearTimeout(this._t); this._t = setTimeout(() => this.toast = '', 2000); }
+    }; }
+</script>
+<script src="assets/js/ep-sound.js" defer></script>
+</body>
+</html>
