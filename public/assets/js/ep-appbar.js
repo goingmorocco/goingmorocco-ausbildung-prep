@@ -34,6 +34,7 @@
             { href: 'blog.html', icon: 'fa-book-open-reader', label: 'المدونة', c: '#0d9488' },
             { act: 'sub', icon: 'fa-credit-card', label: 'الاشتراك', c: '#ea580c' },
             { act: 'support', icon: 'fa-headset', label: 'الدعم الفني', c: '#3B82F6' },
+            { act: 'sound', icon: 'fa-volume-high', label: 'الصوت', c: '#16a34a' },
             { act: 'logout', icon: 'fa-right-from-bracket', label: 'تسجيل الخروج', c: '#64748b' }
         ] }
     };
@@ -94,8 +95,10 @@
     function openSheet(key) {
         if (openKey === key) { closeSheet(); return; }
         var cfg = SHEETS[key];
+        if (window.epSound) epSound.play('whoosh');
         sheet.innerHTML = '<div class="epa-grip"></div><div class="epa-h">' + cfg.title + '</div><div class="epa-grid">' +
             cfg.items.map(function (it) {
+                if (it.act === 'sound') { var son = window.epSound ? epSound.enabled() : true; it = { act: 'sound', icon: son ? 'fa-volume-high' : 'fa-volume-xmark', c: son ? '#16a34a' : '#94a3b8', label: son ? 'الصوت: مفعّل' : 'الصوت: مكتوم' }; }
                 var attrs = it.href ? 'href="' + it.href + '"' : 'data-act="' + it.act + '"';
                 var tag = it.href ? 'a' : 'button type="button"';
                 return '<' + tag + ' class="epa-item" ' + attrs + '><span class="epa-ic" style="background:' + it.c + '"><i class="fas ' + it.icon + '"></i></span>' + it.label + '</' + (it.href ? 'a' : 'button') + '>';
@@ -108,6 +111,7 @@
 
     function dash() { try { return window.Alpine && Alpine.$data(document.body); } catch (e) { return null; } }
     function runAction(act) {
+        if (act === 'sound') { if (window.epSound) { epSound.toggle(); var k = openKey; openKey = ''; openSheet(k || 'more'); } return; }
         closeSheet();
         if (!isDash) { location.href = 'dashboard.html?open=' + act; return; }
         var d = dash();

@@ -163,6 +163,7 @@
         var s = steps[i];
         targetEl = s.sel ? q(s.sel) : null;
         els.title.textContent = s.title;
+        if (window.epSound && idx > 0 && active) epSound.play(i === steps.length - 1 ? 'win' : 'servo');
         typeText(s.text);
         els.prev.style.visibility = i === 0 ? 'hidden' : 'visible';
         els.next.textContent = i === steps.length - 1 ? 'إنهاء ✓' : (i === 0 ? 'هيا نبدأ' : 'التالي');
@@ -227,6 +228,7 @@
         steps = buildSteps();
         if (steps.length < 2) return;
         active = true; open(); window.scrollTo(0, 0); show(0);
+        if (window.epSound) epSound.play('robot');
     }
 
     // ---------------------------------------------------------------- floating replay button + auto start

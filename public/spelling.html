@@ -580,6 +580,7 @@ function spellingApp() {
             const ok = norm(typed, this.mode) === norm(answer, this.mode);
             const d = diffHtml(typed, answer, this.mode);
             this.fb = { ok, answer, typedHtml: d.typedHtml, answerHtml: d.answerHtml };
+            if (window.epSound) epSound.play(ok ? 'correct' : 'wrong');
             if (this.game === 'spell_letters') {
                 const ans = Array.from(answer);
                 this.blankIdx().forEach(i => { this.cellState[i] = norm(this.cells[i], this.mode) === norm(ans[i], this.mode) ? 'ok' : 'bad'; });
@@ -599,6 +600,7 @@ function spellingApp() {
                 this.result = data;
                 this.review = (data.details || []).map(d => Object.assign({}, d, diffHtml(d.typed, d.answer, data.mode)));
                 this.view = 'result'; window.scrollTo(0, 0);
+                if (window.epSound) epSound.play(data.personal_best ? 'record' : (data.correct > 0 ? 'win' : 'ping'));
                 this.stats.xp = data.total_xp; this.stats.streak_days = data.streak_days;
             } finally { this.loading = false; }
         }
@@ -607,6 +609,7 @@ function spellingApp() {
 </script>
 <script src="assets/js/ep-scrolllock.js" defer></script>
 <script src="assets/js/ep-lang-banner.js"></script>
+<script src="assets/js/ep-sound.js" defer></script>
 <script src="assets/js/ep-appbar.js" defer></script>
 </body>
 </html>

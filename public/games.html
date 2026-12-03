@@ -566,6 +566,7 @@ function gamesApp() {
                 const { data, error } = await sb.rpc('game_finish', { p_session: this.session, p_attempts: this.attempts });
                 if (error) { this.say(this.errText(error)); this.view = 'hub'; return; }
                 this.result = data; this.view = 'result';
+                if (window.epSound) epSound.play(data.personal_best ? 'record' : (data.correct >= data.total / 2 ? 'win' : 'ping'));
                 this.stats.xp = data.total_xp; this.stats.streak_days = data.streak_days;
                 await this.loadStats();
                 window.scrollTo(0, 0);
@@ -579,6 +580,7 @@ function gamesApp() {
 <script src="assets/js/wortjagd.js"></script>
 <script src="assets/js/ep-scrolllock.js" defer></script>
 <script src="assets/js/ep-lang-banner.js"></script>
+<script src="assets/js/ep-sound.js" defer></script>
 <script src="assets/js/ep-appbar.js" defer></script>
 </body>
 </html>
