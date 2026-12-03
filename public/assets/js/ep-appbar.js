@@ -160,7 +160,8 @@
     }
 
     function boot() {
-        if (!window.sb || !sb.auth) return;
+        // `sb` is a top-level const in supabase-client.js (not a window property), so test it with typeof
+        if (typeof sb === 'undefined' || !sb.auth) return;
         sb.auth.getSession().then(function (r) {
             if (r && r.data && r.data.session) { build(); handleOpenParam(); }
         }).catch(function () {});
