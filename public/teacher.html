@@ -80,6 +80,7 @@
       </div>
       <div class="flex items-center gap-4">
         <a x-show="isAdmin" :href="'admin.html'" class="text-sm text-flag-ink/60 hover:text-flag-red"><i class="fas fa-arrow-right"></i> رجوع</a>
+        <a href="share.html" class="text-sm text-flag-ink/60 hover:text-flag-blue p-2 -m-2 me-2" title="رابط مشاركة للطلاب"><i class="fas fa-share-nodes"></i> <span class="hidden sm:inline">رابط مشاركة</span></a>
         <button @click="logout()" class="text-sm text-flag-ink/60 hover:text-flag-red p-2 -m-2" title="تسجيل الخروج" aria-label="تسجيل الخروج"><i class="fas fa-sign-out-alt"></i> <span class="hidden sm:inline">تسجيل الخروج</span></button>
       </div>
     </div>
