@@ -2,7 +2,15 @@
 <html lang="ar" dir="rtl">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <script src="assets/js/ep-loader.js"></script>
+    <link rel="manifest" href="manifest.webmanifest">
+    <meta name="theme-color" content="#042A97">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-title" content="EuroPass Admin">
+    <meta name="apple-mobile-web-app-status-bar-style" content="default">
+    <link rel="apple-touch-icon" href="images/apple-touch-icon.png">
     <title>لوحة تحكم المشرف - EuroPass Academy</title>
     <meta name="robots" content="noindex, nofollow">
 
@@ -167,14 +175,14 @@
                     </div>
                     <div class="flex items-center gap-4">
                         <span class="text-sm text-flag-ink/70 hidden sm:inline" x-text="admin.full_name"></span>
-                        <a href="teacher.html" class="text-flag-ink/50 hover:text-flag-red transition-colors text-sm" title="الحصص المباشرة">
+                        <a data-eab-hide href="teacher.html" class="text-flag-ink/50 hover:text-flag-red transition-colors text-sm" title="الحصص المباشرة">
                             <i class="fas fa-video"></i>
                         </a>
-                        <a href="index.html" class="text-flag-ink/50 hover:text-flag-red transition-colors text-sm" title="العودة إلى الموقع">
+                        <a data-eab-hide href="index.html" class="text-flag-ink/50 hover:text-flag-red transition-colors text-sm" title="العودة إلى الموقع">
                             <i class="fas fa-arrow-up-right-from-square"></i>
                         </a>
-                        <a href="share.html" class="text-flag-ink/50 hover:text-flag-blue transition-colors text-sm me-3" title="رابط مشاركة للطلاب"><i class="fas fa-share-nodes"></i></a>
-                        <button @click="logout()" class="text-flag-ink/50 hover:text-flag-red transition-colors text-sm" title="تسجيل الخروج">
+                        <a data-eab-hide href="share.html" class="text-flag-ink/50 hover:text-flag-blue transition-colors text-sm me-3" title="رابط مشاركة للطلاب"><i class="fas fa-share-nodes"></i></a>
+                        <button data-eab-hide @click="logout()" class="text-flag-ink/50 hover:text-flag-red transition-colors text-sm" title="تسجيل الخروج">
                             <i class="fas fa-sign-out-alt"></i>
                         </button>
                     </div>
@@ -183,7 +191,7 @@
 
             <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
                 <!-- Tabs -->
-                <div class="flex gap-2 mb-8 overflow-x-auto pb-1">
+                <div data-eab-tabs class="flex gap-2 mb-8 overflow-x-auto pb-1">
                     <button @click="activeTab = 'overview'"
                             class="px-5 py-2.5 rounded-full text-sm font-medium whitespace-nowrap transition-colors"
                             :class="activeTab === 'overview' ? 'bg-flag-black text-white' : 'bg-white text-flag-ink/60 border border-black/10 hover:border-flag-red/40'">
@@ -1352,8 +1360,8 @@
 
             <!-- ===== Support tab ===== -->
             <div x-show="activeTab === 'support'" x-cloak class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pb-8">
-                <div class="de-card rounded-2xl overflow-hidden grid md:grid-cols-5" style="height: 640px;">
-                    <div class="md:col-span-2 border-e border-black/10 flex flex-col">
+                <div class="de-card rounded-2xl overflow-hidden grid md:grid-cols-5" style="height: min(640px, calc(100vh - 190px));">
+                    <div class="md:col-span-2 border-e border-black/10 flex flex-col min-h-0" :class="activeThread ? 'max-md:hidden' : ''">
                         <div class="p-4 border-b border-black/10 flex-shrink-0">
                             <h2 class="font-semibold text-flag-ink text-sm">محادثات الطلاب</h2>
                         </div>
@@ -1376,10 +1384,11 @@
                         </div>
                     </div>
 
-                    <div class="md:col-span-3 flex flex-col">
+                    <div class="md:col-span-3 flex flex-col min-h-0" :class="!activeThread ? 'max-md:hidden' : ''">
                         <template x-if="activeThread">
                             <div class="flex flex-col h-full">
                                 <div class="p-4 border-b border-black/10 flex items-center gap-3 flex-shrink-0">
+                                    <button type="button" @click="activeThread = null" class="md:hidden h-9 w-9 rounded-full bg-black/5 text-flag-ink/60 flex items-center justify-center flex-shrink-0" aria-label="رجوع"><i class="fas fa-arrow-right"></i></button>
                                     <span class="de-avatar h-9 w-9 text-xs" x-text="initials(activeThread.full_name)"></span>
                                     <div class="min-w-0">
                                         <div class="font-medium text-flag-ink text-sm truncate" x-text="activeThread.full_name"></div>
@@ -2704,5 +2713,7 @@
         }
     </script>
 <script src="assets/js/ep-scrolllock.js" defer></script>
+<script src="assets/js/ep-sound.js" defer></script>
+<script src="assets/js/ep-adminbar.js" defer></script>
 </body>
 </html>
