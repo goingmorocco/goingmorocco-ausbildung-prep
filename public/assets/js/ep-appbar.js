@@ -51,6 +51,7 @@
         '@media (max-width:767px){' +
         'body.epa-on{padding-bottom:calc(72px + env(safe-area-inset-bottom))}' +
         'body.epa-on [data-tour="menu"]{display:none!important}' +
+        'body.epa-on [data-tour="support"]{display:none!important}' +   // support lives in the "More" sheet
         'body.epa-on .fixed.bottom-6.end-6{bottom:calc(84px + env(safe-area-inset-bottom))!important}' +
         'body.epa-on .fixed.bottom-24.end-6{bottom:calc(148px + env(safe-area-inset-bottom))!important}' +
         'body.epa-on .fixed.bottom-6.inset-x-0{bottom:calc(84px + env(safe-area-inset-bottom))!important}' +
