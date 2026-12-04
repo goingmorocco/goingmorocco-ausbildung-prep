@@ -32,8 +32,16 @@
           text: 'كل محاولاتك السابقة محفوظة هنا، فيمكنك مراجعة أخطائك ومتابعة تقدّمك مع الوقت.' },
         { sel: '[data-tour="nav-quick"]', title: 'قائمة التدريبات السريعة',
           text: 'من هذه القائمة تفتح تدريبات القراءة والكتابة والاستماع، وصفحة «كتاباتي» التي تجمع نصوصك وتصحيحاتها.',
-          m: { sel: '[data-tour="appbar"]', title: 'شريط التبويبات في الأسفل',
-               text: 'تنقّل في المنصة من هذا الشريط: «الرئيسية»، «التدريب» (قراءة وكتابة واستماع)، «الألعاب»، «الفصل»، و«المزيد» حيث تجد الحصص المباشرة والفعاليات والمدونة والاشتراك والدعم.' } },
+          m: [
+            { sel: '[data-tour="appbar"]', title: 'القائمة السفلية 📱',
+              text: 'هذه قائمة التنقّل في المنصة، وهي دائمًا أمامك. «التدريب» و«المزيد» تفتحان قوائم صغيرة بداخلها خيارات (القراءة والكتابة والاستماع، والحصص المباشرة والاشتراك والدعم الفني وغيرها). أما الأيقونات الأخرى فتفتح صفحتها مباشرة، تعال أعرّفك عليها.' },
+            { sel: '[data-tour="appbar"] [data-k="home"]', title: 'الرئيسية 🏠',
+              text: 'اضغط هنا للعودة دائمًا إلى لوحتك: مهامك وإحصائياتك والاختبارات المتاحة وسجل محاولاتك.' },
+            { sel: '[data-tour="appbar"] [data-k="games"]', title: 'الألعاب 🎮',
+              text: 'العب وتعلّم واجمع نقاط الخبرة (XP) وتنافس في لوحة المتصدرين. وبداخلها «مختبر الإملاء» للتدرّب على الكتابة الصحيحة للكلمات والجمل.' },
+            { sel: '[data-tour="appbar"] [data-k="class"]', title: 'الفصل 🧑‍🏫',
+              text: 'هنا تجد مواد الدروس والملفات والواجبات الخاصة بمجموعتك.' }
+          ] },
         { sel: '[data-tour="nav-classroom"]', title: 'الفصل الدراسي',
           text: 'هنا تجد مواد الدروس والملفات والواجبات الخاصة بمجموعتك.', m: { skip: true } },
         { sel: '[data-tour="nav-live"]', title: 'الحصص المباشرة',
@@ -123,7 +131,14 @@
         var narrow = isNarrow(), out = [];
         STEPS.forEach(function (s) {
             var st = s;
-            if (narrow && s.m) { if (s.m.skip) return; st = { sel: s.m.sel, title: s.m.title, text: s.m.text }; }
+            if (narrow && s.m) {
+                if (s.m.skip) return;
+                (Array.isArray(s.m) ? s.m : [s.m]).forEach(function (x) {
+                    if (x.sel && !visible(q(x.sel))) return;
+                    out.push({ sel: x.sel, title: x.title, text: x.text });
+                });
+                return;
+            }
             if (st.sel && !visible(q(st.sel))) return;          // section not shown for this student -> skip
             out.push(st);
         });
