@@ -187,7 +187,8 @@
 
         var pos = 'center';
         if (targetEl) {
-            var inHeader = !!targetEl.closest('header'), fixed = getComputedStyle(targetEl).position === 'fixed';
+            var inHeader = !!targetEl.closest('header'), fixed = false;
+            for (var n = targetEl; n && n !== document.body; n = n.parentElement) { if (getComputedStyle(n).position === 'fixed') { fixed = true; break; } }
             if (!inHeader && !fixed) {
                 var top = targetEl.getBoundingClientRect().top + window.scrollY - 92;
                 window.scrollTo({ top: Math.max(0, top), behavior: reduce ? 'auto' : 'smooth' });
