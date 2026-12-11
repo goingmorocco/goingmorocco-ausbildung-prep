@@ -14,7 +14,7 @@
 
     var GROUP = {
         home: ['dashboard.html'],
-        practice: ['lesen.html', 'schreiben.html', 'hoeren.html', 'my-writings.html'],
+        practice: ['lesen.html', 'schreiben.html', 'hoeren.html', 'my-writings.html', 'writing-imad.html'],
         games: ['games.html', 'spelling.html'],
         class: ['classroom.html'],
         more: ['live.html', 'events.html', 'blog.html']
@@ -26,7 +26,8 @@
             { href: 'lesen.html', icon: 'fa-book-open', label: 'القراءة', c: '#DC0212' },
             { href: 'schreiben.html', icon: 'fa-pen', label: 'الكتابة', c: '#042A97' },
             { href: 'hoeren.html', icon: 'fa-headphones', label: 'الاستماع', c: '#0d9488' },
-            { href: 'my-writings.html', icon: 'fa-feather-pointed', label: 'كتاباتي', c: '#7c3aed' }
+            { href: 'my-writings.html', icon: 'fa-feather-pointed', label: 'كتاباتي', c: '#7c3aed' },
+            { href: 'writing-imad.html', icon: 'fa-pen-nib', label: 'Writing for Imad', c: '#ea580c' }
         ] },
         more: { title: 'المزيد', items: [
             { href: 'live.html', icon: 'fa-video', label: 'الحصص المباشرة', c: '#DC0212' },
