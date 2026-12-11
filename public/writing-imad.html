@@ -1,0 +1,477 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <script src="assets/js/ep-loader.js"></script>
+    <link rel="manifest" href="manifest.webmanifest">
+    <meta name="theme-color" content="#042A97">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-title" content="EuroPass">
+    <meta name="apple-mobile-web-app-status-bar-style" content="default">
+    <link rel="apple-touch-icon" href="images/apple-touch-icon.png">
+    <title>Writing for Imad - EuroPass Academy</title>
+    <meta name="description" content="Writing for Imad: تدريب على الإملاء والكتابة الصحيحة بالإنجليزية — كلمات بنفس البادئة أو اللاحقة ثم فقرات كاملة">
+    <meta name="robots" content="noindex, nofollow">
+    <link rel="icon" type="image/x-icon" href="favicon.ico">
+
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+      tailwind.config = {
+        theme: { extend: {
+          colors: { flag: { black:'#06226E', red:'#DC0212', redbright:'#F0202F', blue:'#042A97', bluebright:'#3B82F6',
+                            gold:'#DC0212', cream:'#FFFFFF', ink:'#0F172A' } },
+          fontFamily: { arabic: ['Cairo','sans-serif'], mono: ['"JetBrains Mono"','monospace'] }
+        } }
+      }
+    </script>
+
+    <script src="assets/js/i18n-dict.js"></script>
+    <script src="assets/js/i18n.js"></script>
+    <link rel="stylesheet" href="assets/css/style.css">
+    <link rel="stylesheet" href="assets/css/responsive.css">
+
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="assets/js/ep-share.js"></script>
+    <script src="assets/js/imad-data.js"></script>
+    <script src="assets/js/supabase-client.js"></script>
+
+    <script defer src="https://unpkg.com/alpinejs@3.x.x/dist/cdn.min.js"></script>
+    <style>
+        [x-cloak]{display:none !important;}
+        .ltr{direction:ltr;unicode-bidi:isolate}
+        .wi-bar{height:8px;border-radius:9999px;background:rgba(15,23,42,.1);overflow:hidden}
+        .wi-bar>i{display:block;height:100%;background:linear-gradient(90deg,#042A97,#DC0212);transition:width .25s}
+        .wi-word{direction:ltr;font-family:'JetBrains Mono',monospace;font-size:1.35rem;font-weight:700;letter-spacing:.02em}
+        .wi-aff{color:#DC0212;background:rgba(220,2,18,.08);border-radius:4px;padding:0 2px}
+        .wi-input{width:100%;direction:ltr;text-align:left;font-family:'JetBrains Mono',monospace;font-size:1.15rem;font-weight:700;padding:.65rem .85rem;border-radius:.9rem;border:2px solid rgba(15,23,42,.2);background:#fff;outline:none;transition:border-color .15s,background .15s}
+        .wi-input:focus{border-color:#042A97;box-shadow:0 0 0 3px rgba(4,42,151,.15)}
+        .wi-input.ok{border-color:#16a34a;background:#dcfce7;color:#166534}
+        .wi-input.bad{border-color:#DC0212;background:#fee2e2;color:#991b1b}
+        .wi-btn{display:inline-flex;align-items:center;justify-content:center;gap:.4rem;border-radius:9999px;border:1.5px solid rgba(15,23,42,.15);background:#fff;font-weight:700;font-size:.8rem;padding:.4rem .8rem}
+        .wi-btn:active{transform:scale(.96)}
+        .wi-spk{width:2.6rem;height:2.6rem;border-radius:9999px;background:#042A97;color:#fff;flex:none}
+        .wi-spk:active{transform:scale(.92)}
+        .d-ok{color:#166534;background:#dcfce7;border-radius:3px}
+        .d-bad{color:#991b1b;background:#fee2e2;border-radius:3px;font-weight:800}
+        .d-extra{color:#991b1b;background:#fee2e2;text-decoration:line-through;border-radius:3px}
+        .wi-diff{direction:ltr;font-family:'JetBrains Mono',monospace;font-size:1rem;font-weight:600;word-break:break-word;white-space:pre-wrap}
+        .wi-target{direction:ltr;text-align:left;font-size:1.15rem;line-height:2.1;font-weight:600;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;word-break:break-word}
+        .tg-ok{color:#166534;background:#dcfce7}
+        .tg-bad{color:#fff;background:#DC0212;border-radius:3px}
+        .tg-key{text-decoration:underline;text-decoration-style:dotted;text-underline-offset:5px;text-decoration-color:#042A97}
+        .wi-area{width:100%;direction:ltr;text-align:left;min-height:11rem;font-size:1.1rem;line-height:1.8;font-weight:600;padding:.8rem .95rem;border-radius:1rem;border:2px solid rgba(15,23,42,.2);background:#fff;outline:none;resize:vertical}
+        .wi-area:focus{border-color:#042A97;box-shadow:0 0 0 3px rgba(4,42,151,.15)}
+        .wi-area.ok{border-color:#16a34a;background:#dcfce7}
+        .wi-area.bad{border-color:#DC0212;background:#fff5f5}
+        .wi-tok{display:inline-block;padding:0 .25rem;margin:.1rem .1rem;border-radius:.4rem}
+        .wi-tok.ok{background:#dcfce7;color:#166534}
+        .wi-tok.bad{background:#fee2e2;color:#991b1b;font-weight:800}
+        .wi-tok.pend{background:#f1f5f9;color:#475569}
+        @keyframes pop{0%{transform:scale(.9);opacity:0}100%{transform:scale(1);opacity:1}}
+        .pop{animation:pop .25s ease-out}
+    </style>
+<link rel="stylesheet" href="assets/css/ep-flags.css">
+</head>
+<body class="font-arabic de-paper-bg text-flag-ink antialiased min-h-screen" x-data="imadApp()" x-init="init()">
+
+    <div x-show="!authChecked" class="min-h-screen flex items-center justify-center de-dark-bg text-white">
+        <i class="fas fa-circle-notch fa-spin text-2xl"></i>
+    </div>
+
+    <!-- NOT LOGGED IN -->
+    <template x-if="authChecked && !user">
+        <div class="min-h-screen de-dark-bg flex items-center justify-center p-4">
+            <div class="de-card w-full max-w-md overflow-hidden text-center">
+                <div class="de-flag-ribbon"></div>
+                <div class="p-8">
+                    <span class="de-stamp de-stamp-onlight h-16 w-16 text-xs mx-auto mb-5"><i class="fas fa-pen-nib"></i></span>
+                    <h1 class="text-xl font-bold mb-3">سجّل الدخول للتدرّب</h1>
+                    <p class="text-sm text-flag-ink/60 leading-relaxed mb-6">Writing for Imad متاح للأعضاء المسجّلين.</p>
+                    <a :href="epShare.loginHref()" class="de-btn de-btn-primary w-full text-sm py-3"><i class="fas fa-user-plus"></i> تسجيل الدخول / إنشاء حساب</a>
+                </div>
+            </div>
+        </div>
+    </template>
+
+    <!-- APP -->
+    <template x-if="authChecked && user">
+        <div>
+            <header class="sticky top-0 z-30">
+                <div class="de-light-bg shadow-sm border-b border-black/5">
+                    <div class="max-w-3xl mx-auto px-4">
+                        <div class="flex justify-between h-16 items-center">
+                            <a href="dashboard.html" class="flex items-center gap-3">
+                                <span class="de-stamp de-stamp-onlight h-10 w-10 text-xs"><i class="fas fa-pen-nib"></i></span>
+                                <span class="font-semibold ltr">Writing for Imad</span>
+                            </a>
+                            <template x-if="view === 'hub'">
+                                <a href="dashboard.html" class="text-sm text-flag-ink/60 hover:text-flag-red"><i class="fas fa-arrow-right"></i> <span class="hidden sm:inline">الرئيسية</span></a>
+                            </template>
+                            <template x-if="view !== 'hub'">
+                                <button @click="toHub()" class="text-sm text-flag-ink/60 hover:text-flag-red"><i class="fas fa-list"></i> القائمة</button>
+                            </template>
+                        </div>
+                    </div>
+                </div>
+            </header>
+
+            <main class="max-w-3xl mx-auto px-4 py-6 pb-28">
+                <div x-show="toast" x-cloak x-transition class="fixed top-20 inset-x-4 z-50 max-w-md mx-auto de-card rounded-xl p-4 text-sm text-center shadow-xl border border-flag-red/30" x-text="toast"></div>
+
+                <!-- ===================== HUB ===================== -->
+                <div x-show="view === 'hub'">
+                    <div class="de-card-dark text-white rounded-2xl p-5 mb-5">
+                        <div class="text-lg font-extrabold"><i class="fas fa-pen-nib"></i> تدرّب على الكتابة الصحيحة</div>
+                        <div class="text-xs text-white/70 mt-1 leading-relaxed">انسخ الكلمات والفقرات كما هي بالضبط. لن تنتقل للتالي إلا إذا كتبتها صحيحة 100%.</div>
+                        <div class="flex items-center gap-3 mt-4">
+                            <div class="wi-bar flex-1" style="background:rgba(255,255,255,.2)"><i :style="'width:'+pct+'%'"></i></div>
+                            <div class="text-sm font-bold font-mono ltr"><span x-text="doneCount"></span>/<span x-text="steps.length"></span></div>
+                        </div>
+                    </div>
+
+                    <div x-show="doneCount === steps.length" x-cloak class="de-card rounded-2xl p-5 mb-5 text-center border-2 border-green-500/40 pop">
+                        <div class="text-3xl mb-1">🎉</div>
+                        <div class="font-extrabold">أحسنت! أنهيت كل التمارين</div>
+                        <div class="text-xs text-flag-ink/60 mt-1">يمكنك إعادة أي تمرين متى شئت.</div>
+                    </div>
+
+                    <div class="space-y-2">
+                        <template x-for="(s, i) in steps" :key="s.id">
+                            <button @click="canOpen(i) && open(i)" :disabled="!canOpen(i)"
+                                class="de-card w-full rounded-2xl p-4 flex items-center gap-3 text-right transition"
+                                :class="[i === firstUndone ? 'ring-2 ring-flag-blue' : '', canOpen(i) ? 'active:scale-[.99]' : 'opacity-50']">
+                                <span class="h-11 w-11 rounded-full flex items-center justify-center text-white shrink-0"
+                                    :class="isDone(i) ? 'bg-green-600' : (canOpen(i) ? 'bg-flag-blue' : 'bg-slate-400')">
+                                    <i class="fas" :class="isDone(i) ? 'fa-check' : (canOpen(i) ? (s.type === 'list' ? 'fa-list-ul' : 'fa-paragraph') : 'fa-lock')"></i>
+                                </span>
+                                <span class="flex-1 min-w-0">
+                                    <span class="block font-bold" x-text="s.type === 'list' ? ('قائمة: ' + s.title) : s.title"></span>
+                                    <span class="block text-xs text-flag-ink/60 mt-0.5" x-text="s.type === 'list' ? (s.kind === 'prefix' ? 'بادئة — ' : 'لاحقة — ') + s.words.length + ' كلمات' : 'فقرة كاملة للنسخ'"></span>
+                                </span>
+                                <span x-show="i === firstUndone" class="text-[11px] font-bold bg-flag-blue text-white rounded-full px-2.5 py-1">التالي</span>
+                            </button>
+                        </template>
+                    </div>
+                </div>
+
+                <!-- ===================== LIST ===================== -->
+                <div x-show="view === 'list' && step && step.type === 'list'" x-cloak>
+                    <div class="de-card-dark text-white rounded-2xl p-5 mb-4">
+                        <div class="flex items-center justify-between gap-3">
+                            <div>
+                                <div class="text-xs text-white/60" x-text="(step && step.kind === 'prefix') ? 'بادئة (Prefix)' : 'لاحقة (Suffix)'"></div>
+                                <div class="text-2xl font-extrabold ltr" x-text="step && step.title"></div>
+                            </div>
+                            <button @click="showAll = !showAll" class="wi-btn" style="color:#042A97"><i class="fas" :class="showAll ? 'fa-eye-slash' : 'fa-eye'"></i> <span x-text="showAll ? 'إخفاء المعاني' : 'كل المعاني'"></span></button>
+                        </div>
+                        <div class="text-xs text-white/80 mt-2 leading-relaxed" x-text="step && step.hint"></div>
+                    </div>
+
+                    <div class="text-xs text-flag-ink/60 mb-3 leading-relaxed"><i class="fas fa-circle-info"></i> انظر إلى الكلمة ثم اكتبها كما هي في الخانة. الكلمات تبقى أمامك طوال التمرين.</div>
+
+                    <div class="space-y-3">
+                        <template x-for="(w, i) in (step ? step.words : [])" :key="step.id + i">
+                            <div class="de-card rounded-2xl p-4">
+                                <div class="flex items-center gap-3">
+                                    <button @click="speak(w[0], .85)" class="wi-spk flex items-center justify-center" aria-label="استماع"><i class="fas fa-volume-high"></i></button>
+                                    <div class="flex-1 min-w-0">
+                                        <div class="wi-word" x-html="wordHtml(w[0])"></div>
+                                    </div>
+                                    <button @click="speakSpelled(w[0])" class="wi-btn" title="تهجئة"><i class="fas fa-font"></i> <span class="hidden sm:inline">تهجئة</span></button>
+                                    <button @click="toggleAr(i)" class="wi-btn"><i class="fas fa-language"></i> <span>المعنى</span></button>
+                                </div>
+                                <div x-show="showAll || showAr[i]" x-cloak x-transition class="mt-2 text-sm font-bold text-flag-blue bg-flag-blue/5 rounded-xl px-3 py-2" x-text="w[1]"></div>
+                                <div class="mt-3">
+                                    <input type="text" class="wi-input" :class="wstate(i)" x-model="inputs[i]" :data-i="i"
+                                        @input="onWord(i)" @blur="touch(i)" @keydown.enter.prevent="touch(i); focusNext(i)"
+                                        @paste.prevent @drop.prevent @copy.prevent
+                                        autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" inputmode="text" enterkeyhint="next"
+                                        placeholder="اكتب الكلمة هنا…" :readonly="success">
+                                    <div x-show="wstate(i) === 'bad'" x-cloak class="wi-diff mt-2 text-sm"><span x-html="charDiff(inputs[i], w[0])"></span></div>
+                                </div>
+                            </div>
+                        </template>
+                    </div>
+
+                    <div x-show="success" x-cloak class="de-card rounded-2xl p-5 mt-5 text-center border-2 border-green-500/40 pop">
+                        <div class="text-3xl mb-1">✅</div>
+                        <div class="font-extrabold mb-3">كل الكلمات صحيحة!</div>
+                        <button @click="next()" class="de-btn de-btn-primary w-full text-sm py-3"><span x-text="isLast ? 'إنهاء' : 'التالي'"></span> <i class="fas fa-arrow-left"></i></button>
+                    </div>
+                    <div x-show="!success" class="text-center text-xs text-flag-ink/50 mt-5"><i class="fas fa-lock"></i> زر «التالي» يظهر عندما تكون كل الكلمات صحيحة</div>
+                </div>
+
+                <!-- ===================== PARAGRAPH ===================== -->
+                <div x-show="view === 'para' && step && step.type === 'para'" x-cloak>
+                    <div class="de-card-dark text-white rounded-2xl p-5 mb-4">
+                        <div class="text-xs text-white/60">انسخ الفقرة كاملة</div>
+                        <div class="text-xl font-extrabold" x-text="step && step.title"></div>
+                        <div class="text-xs text-white/80 mt-1">الكلمات المسطّرة بنقاط هي كلمات تدرّبت عليها في القوائم السابقة.</div>
+                    </div>
+
+                    <div class="de-card rounded-2xl p-4 mb-3">
+                        <div class="flex items-center gap-2 mb-3 flex-wrap">
+                            <button @click="speak(step.text, .8)" class="wi-btn" style="background:#042A97;color:#fff;border-color:#042A97"><i class="fas fa-volume-high"></i> استماع للفقرة</button>
+                            <button @click="showTr = !showTr" class="wi-btn"><i class="fas fa-language"></i> <span x-text="showTr ? 'إخفاء الترجمة' : 'الترجمة'"></span></button>
+                        </div>
+                        <div class="wi-target" @copy.prevent @cut.prevent @contextmenu.prevent x-html="targetHtml()"></div>
+                        <div x-show="showTr" x-cloak x-transition class="mt-3 text-sm leading-loose text-flag-blue bg-flag-blue/5 rounded-xl px-3 py-2" x-text="step && step.ar"></div>
+                    </div>
+
+                    <textarea class="wi-area" :class="success ? 'ok' : (diverged ? 'bad' : '')" x-model="para" @input="onPara()"
+                        @paste.prevent @drop.prevent @copy.prevent
+                        autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false"
+                        placeholder="اكتب الفقرة هنا كما هي…" :readonly="success"></textarea>
+
+                    <div class="flex items-center justify-between gap-3 mt-2 text-xs">
+                        <div class="font-mono ltr text-flag-ink/60"><span x-text="cp"></span> / <span x-text="tlen"></span></div>
+                        <div x-show="diverged" x-cloak class="text-flag-red font-bold">⚠ خطأ في كلمة: <span class="ltr font-mono" x-text="errWord"></span></div>
+                    </div>
+                    <div class="wi-bar mt-2"><i :style="'width:'+(tlen ? Math.round(cp*100/tlen) : 0)+'%'"></i></div>
+
+                    <div x-show="!success" class="mt-4 flex gap-2">
+                        <button @click="checkPara()" class="de-btn de-btn-primary flex-1 text-sm py-3"><i class="fas fa-spell-check"></i> تحقّق</button>
+                    </div>
+
+                    <div x-show="res" x-cloak class="de-card rounded-2xl p-4 mt-4">
+                        <div class="text-sm font-bold mb-2" x-text="res && res.msg"></div>
+                        <div class="wi-diff leading-loose" x-html="res && res.html"></div>
+                    </div>
+
+                    <div x-show="success" x-cloak class="de-card rounded-2xl p-5 mt-5 text-center border-2 border-green-500/40 pop">
+                        <div class="text-3xl mb-1">🎯</div>
+                        <div class="font-extrabold mb-3">كتبت الفقرة بدون أي خطأ!</div>
+                        <button @click="next()" class="de-btn de-btn-primary w-full text-sm py-3"><span x-text="isLast ? 'إنهاء' : 'التالي'"></span> <i class="fas fa-arrow-left"></i></button>
+                    </div>
+                    <div x-show="!success" class="text-center text-xs text-flag-ink/50 mt-5"><i class="fas fa-lock"></i> لا تنتقل للتالي إلا عندما تكتب الفقرة صحيحة تمامًا (الأحرف الكبيرة والنقاط والفواصل مهمة)</div>
+                </div>
+            </main>
+        </div>
+    </template>
+
+<script>
+function imadApp() {
+    const STEPS = window.IMAD_STEPS || [];
+    const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+    const normQ = s => String(s).replace(/[‘’ʼ]/g, "'").replace(/[“”]/g, '"');
+    const norm = s => normQ(s).replace(/\s+/g, ' ').trim();
+
+    // LCS alignment: a = target items, b = typed items
+    function align(a, b) {
+        const n = a.length, m = b.length;
+        const dp = Array.from({length: n + 1}, () => new Array(m + 1).fill(0));
+        for (let i = n - 1; i >= 0; i--) for (let j = m - 1; j >= 0; j--)
+            dp[i][j] = a[i] === b[j] ? dp[i+1][j+1] + 1 : Math.max(dp[i+1][j], dp[i][j+1]);
+        const ops = []; let i = 0, j = 0;
+        while (i < n && j < m) {
+            if (a[i] === b[j]) { ops.push({t: 'm', a: a[i], b: b[j]}); i++; j++; }
+            else if (dp[i+1][j] >= dp[i][j+1]) { ops.push({t: 'miss', a: a[i]}); i++; }
+            else { ops.push({t: 'extra', b: b[j]}); j++; }
+        }
+        while (i < n) ops.push({t: 'miss', a: a[i++]});
+        while (j < m) ops.push({t: 'extra', b: b[j++]});
+        return ops;
+    }
+    function charDiff(typed, ans) {
+        return align([...ans], [...(typed || '')]).map(o =>
+            o.t === 'm' ? '<span class="d-ok">' + esc(o.a) + '</span>'
+            : o.t === 'miss' ? '<span class="d-bad">' + esc(o.a) + '</span>'
+            : '<span class="d-extra">' + esc(o.b) + '</span>').join('');
+    }
+
+    return {
+        steps: STEPS,
+        user: null, authChecked: false,
+        view: 'hub', idx: -1, done: [],
+        inputs: [], touched: [], showAr: {}, showAll: false, showTr: false,
+        para: '', res: null, success: false,
+        toast: '', _tt: null, _voice: null,
+
+        // ---------- getters ----------
+        get step() { return this.idx >= 0 ? this.steps[this.idx] : null; },
+        get doneCount() { return this.steps.filter(s => this.done.includes(s.id)).length; },
+        get pct() { return this.steps.length ? Math.round(this.doneCount * 100 / this.steps.length) : 0; },
+        get firstUndone() { const i = this.steps.findIndex(s => !this.done.includes(s.id)); return i < 0 ? this.steps.length : i; },
+        get isLast() { return this.idx >= this.steps.length - 1; },
+        get target() { return this.step && this.step.type === 'para' ? norm(this.step.text) : ''; },
+        get tlen() { return this.target.length; },
+        get live() { return normQ(this.para).replace(/\s+/g, ' ').replace(/^ /, ''); },
+        get cp() { const t = this.target, l = this.live; let k = 0; while (k < t.length && k < l.length && t[k] === l[k]) k++; return k; },
+        get diverged() { return !!this.target && this.live.length > this.cp; },
+        get errWord() {
+            const t = this.target, c = Math.min(this.cp, Math.max(t.length - 1, 0));
+            let s = c, e = c;
+            while (s > 0 && t[s-1] !== ' ') s--;
+            while (e < t.length && t[e] !== ' ') e++;
+            return t.slice(s, e);
+        },
+
+        // ---------- helpers ----------
+        isDone(i) { return this.done.includes(this.steps[i].id); },
+        canOpen(i) { return i <= this.firstUndone; },
+        say(m) { this.toast = m; clearTimeout(this._tt); this._tt = setTimeout(() => this.toast = '', 2600); },
+        sfx(n) { try { window.epSound && window.epSound.play(n); } catch (e) {} },
+        storeKey() { return 'imad_progress_v1_' + (this.user ? this.user.id : 'anon'); },
+        loadProgress() { try { const v = JSON.parse(localStorage.getItem(this.storeKey()) || '[]'); this.done = Array.isArray(v) ? v : []; } catch (e) { this.done = []; } },
+        saveProgress() { try { localStorage.setItem(this.storeKey(), JSON.stringify(this.done)); } catch (e) {} },
+
+        // ---------- voice ----------
+        pickVoice() {
+            try {
+                const vs = speechSynthesis.getVoices() || [];
+                return vs.find(v => /^en-US/i.test(v.lang) && /google|samantha|aria|jenny|natural/i.test(v.name))
+                    || vs.find(v => /^en-US/i.test(v.lang)) || vs.find(v => /^en/i.test(v.lang)) || null;
+            } catch (e) { return null; }
+        },
+        speak(text, rate) {
+            try {
+                if (!('speechSynthesis' in window)) { this.say('هذا الجهاز لا يدعم الصوت'); return; }
+                const u = new SpeechSynthesisUtterance(text);
+                u.lang = 'en-US'; u.rate = rate || .9;
+                const v = this.pickVoice(); if (v) { u.voice = v; u.lang = v.lang; }
+                speechSynthesis.cancel(); speechSynthesis.speak(u);
+            } catch (e) { this.say('تعذّر تشغيل الصوت'); }
+        },
+        speakSpelled(w) { this.speak(w.split('').join(', '), .7); },
+
+        // ---------- words ----------
+        wordHtml(w) {
+            const s = this.step; if (!s) return esc(w);
+            const lw = w.toLowerCase();
+            let n = 0;
+            (s.mark || '').split('|').forEach(m => {
+                if (!n && m) {
+                    if (s.kind === 'prefix' && lw.startsWith(m)) n = m.length;
+                    if (s.kind === 'suffix' && lw.endsWith(m)) n = m.length;
+                }
+            });
+            if (!n) return esc(w);
+            return s.kind === 'prefix'
+                ? '<span class="wi-aff">' + esc(w.slice(0, n)) + '</span>' + esc(w.slice(n))
+                : esc(w.slice(0, w.length - n)) + '<span class="wi-aff">' + esc(w.slice(w.length - n)) + '</span>';
+        },
+        wstate(i) {
+            if (!this.step || this.step.type !== 'list') return '';
+            const w = this.step.words[i][0], t = this.inputs[i] || '';
+            if (!t) return '';
+            if (t === w) return 'ok';
+            if (!w.startsWith(t) || this.touched[i]) return 'bad';
+            return '';
+        },
+        charDiff,
+        toggleAr(i) { this.showAr = Object.assign({}, this.showAr, {[i]: !this.showAr[i]}); },
+        touch(i) { if (this.inputs[i] && this.inputs[i] !== this.step.words[i][0]) { this.touched[i] = true; this.touched = this.touched.slice(); } },
+        focusNext(i) { const el = document.querySelectorAll('.wi-input')[i + 1]; if (el) el.focus(); },
+        onWord(i) {
+            this.touched[i] = false; this.touched = this.touched.slice();
+            const w = this.step.words[i][0];
+            if (this.inputs[i] === w) { this.sfx('correct'); this.focusNext(i); }
+            else if (this.inputs[i] && !w.startsWith(this.inputs[i])) this.sfx('wrong');
+            if (!this.success && this.step.words.every((x, k) => this.inputs[k] === x[0])) this.finish();
+        },
+
+        // ---------- paragraph ----------
+        keySet() {
+            const set = new Set();
+            for (let k = this.idx - 1; k >= 0 && k >= this.idx - 2; k--) {
+                const s = this.steps[k];
+                if (s.type === 'list') s.words.forEach(w => set.add(w[0].toLowerCase()));
+            }
+            return set;
+        },
+        targetHtml() {
+            const t = this.target; if (!t) return '';
+            const keys = this.keySet(), isKey = new Array(t.length).fill(false);
+            const re = /[A-Za-z']+/g; let m;
+            while ((m = re.exec(t))) if (keys.has(m[0].toLowerCase())) for (let k = m.index; k < m.index + m[0].length; k++) isKey[k] = true;
+            const cp = this.cp, bad = this.diverged;
+            let out = '';
+            for (let i = 0; i < t.length; i++) {
+                let c = isKey[i] ? 'tg-key' : '';
+                if (i < cp) c += ' tg-ok';
+                else if (i === cp && bad) c += ' tg-bad';
+                out += c ? '<span class="' + c + '">' + esc(t[i]) + '</span>' : esc(t[i]);
+            }
+            return out;
+        },
+        onPara() { this.res = null; if (!this.success && norm(this.para) === this.target) this.finish(); },
+        checkPara() {
+            const typed = norm(this.para);
+            if (!typed) { this.say('ابدأ بالكتابة أولًا'); return; }
+            if (typed === this.target) { this.finish(); return; }
+            const ops = align(this.target.split(' '), typed.split(' '));
+            let last = ops.length - 1; while (last >= 0 && ops[last].t === 'miss') last--;
+            const body = ops.slice(0, last + 1), tail = ops.slice(last + 1);
+            const out = []; let errors = 0;
+            for (let i = 0; i < body.length; i++) {
+                const o = body[i];
+                if (o.t === 'm') { out.push('<span class="wi-tok ok">' + esc(o.a) + '</span>'); continue; }
+                const miss = [], extra = [];
+                while (i < body.length && body[i].t !== 'm') { (body[i].t === 'miss' ? miss : extra).push(body[i]); i++; }
+                i--;
+                const pairs = Math.min(miss.length, extra.length);
+                for (let k = 0; k < pairs; k++) { errors++; out.push('<span class="wi-tok bad">' + charDiff(extra[k].b, miss[k].a) + '</span>'); }
+                for (let k = pairs; k < miss.length; k++) { errors++; out.push('<span class="wi-tok bad" style="border:1px dashed #DC0212">' + esc(miss[k].a) + '</span>'); }
+                for (let k = pairs; k < extra.length; k++) { errors++; out.push('<span class="wi-tok bad"><s>' + esc(extra[k].b) + '</s></span>'); }
+            }
+            tail.forEach(o => out.push('<span class="wi-tok pend">' + esc(o.a) + '</span>'));
+            let msg = errors ? ('عدد الكلمات الخاطئة أو الناقصة: ' + errors) : 'لا أخطاء حتى الآن';
+            if (tail.length) msg += (errors ? ' — ' : ' — ') + 'لم تكتب الفقرة كاملة بعد (' + tail.length + ' كلمات متبقية)';
+            this.res = {html: out.join(' '), msg};
+            this.sfx(errors ? 'wrong' : 'tick');
+        },
+
+        // ---------- flow ----------
+        finish() {
+            if (this.success) return;
+            this.success = true;
+            const id = this.step.id;
+            if (!this.done.includes(id)) { this.done = this.done.concat([id]); this.saveProgress(); }
+            this.sfx('win');
+            if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
+        },
+        open(i) {
+            this.idx = i; const s = this.steps[i];
+            this.success = false; this.res = null; this.para = ''; this.showAr = {}; this.showAll = false; this.showTr = false;
+            this.inputs = s.type === 'list' ? s.words.map(() => '') : [];
+            this.touched = s.type === 'list' ? s.words.map(() => false) : [];
+            this.view = s.type === 'list' ? 'list' : 'para';
+            window.scrollTo(0, 0);
+            this.sfx('tap');
+        },
+        next() {
+            if (this.isLast) { this.toHub(); return; }
+            this.open(this.idx + 1);
+        },
+        toHub() { try { speechSynthesis.cancel(); } catch (e) {} this.view = 'hub'; this.idx = -1; window.scrollTo(0, 0); },
+
+        // ---------- init ----------
+        async init() {
+            try { if ('speechSynthesis' in window) { speechSynthesis.onvoiceschanged = () => {}; speechSynthesis.getVoices(); } } catch (e) {}
+            if (typeof sb === 'undefined') { this.authChecked = true; return; }
+            const { data: { session } } = await sb.auth.getSession();
+            if (!session) { this.authChecked = true; return; }
+            try {
+                const profile = await sbGetProfile(session.user.id);
+                if (profile.role === 'admin') { window.location.href = 'admin.html'; return; }
+                if (profile.membership_status === 'rejected') { window.location.href = 'dashboard.html'; return; }
+                this.user = profile;
+                this.loadProgress();
+            } catch (e) { console.error(e); }
+            this.authChecked = true;
+        }
+    };
+}
+</script>
+<script src="assets/js/ep-scrolllock.js" defer></script>
+<script src="assets/js/ep-lang-banner.js"></script>
+<script src="assets/js/ep-sound.js" defer></script>
+<script src="assets/js/ep-appbar.js" defer></script>
+</body>
+</html>
