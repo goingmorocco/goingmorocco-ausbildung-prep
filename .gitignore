@@ -6,3 +6,5 @@ node_modules/
 # api/testsContent.js, not source. Keep the folder (.gitkeep) but not
 # the audio files themselves, since they're large binary artifacts.
 public/audio/*.mp3
+# Hand-made listening audio (ElevenLabs dialogues) -- tracked on purpose
+!public/audio/opinions-casual-*.mp3
