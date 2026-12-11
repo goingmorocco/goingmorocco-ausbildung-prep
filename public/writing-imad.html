@@ -152,12 +152,26 @@
                                 </span>
                                 <span class="flex-1 min-w-0">
                                     <span class="block font-bold" x-text="s.type === 'list' ? ('قائمة: ' + s.title) : s.title"></span>
-                                    <span class="block text-xs text-flag-ink/60 mt-0.5" x-text="s.type === 'list' ? (s.kind === 'prefix' ? 'بادئة — ' : 'لاحقة — ') + s.words.length + ' كلمات' : 'فقرة كاملة للنسخ'"></span>
+                                    <span class="block text-xs text-flag-ink/60 mt-0.5" x-text="s.type === 'list' ? (s.kind === 'prefix' ? 'بادئة — ' : 'لاحقة — ') + s.words.length + ' كلمات' : 'فقرة كاملة للنسخ' + (best[s.id] ? ' — ⏱ ' + fmt(best[s.id]) : '')"></span>
                                 </span>
                                 <span x-show="i === firstUndone" class="text-[11px] font-bold bg-flag-blue text-white rounded-full px-2.5 py-1">التالي</span>
                             </button>
                         </template>
                     </div>
+                </div>
+
+                <!-- ===================== TIMER ===================== -->
+                <div x-show="view !== 'hub' && step" x-cloak class="sticky top-[68px] z-20 mb-3">
+                    <div x-show="!timerHidden" class="de-card rounded-2xl px-4 py-2.5 flex items-center gap-3 shadow-md" :class="over ? 'border-2 border-orange-400' : ''">
+                        <i class="fas fa-stopwatch text-lg" :class="over ? 'text-orange-500' : 'text-flag-blue'"></i>
+                        <div class="flex-1 min-w-0">
+                            <div class="font-mono ltr text-lg font-extrabold leading-tight" :class="over ? 'text-orange-600' : 'text-flag-blue'" x-text="clock"></div>
+                            <div class="text-[11px] text-flag-ink/60 truncate" x-text="timerMsg"></div>
+                        </div>
+                        <button x-show="started && !success" @click="togglePause()" class="wi-btn"><i class="fas" :class="paused ? 'fa-play' : 'fa-pause'"></i> <span x-text="paused ? 'متابعة' : 'إيقاف مؤقت'"></span></button>
+                        <button @click="setHidden(true)" class="wi-btn" title="إخفاء المؤقت" aria-label="إخفاء المؤقت"><i class="fas fa-eye-slash"></i></button>
+                    </div>
+                    <button x-show="timerHidden" @click="setHidden(false)" class="wi-btn"><i class="fas fa-stopwatch"></i> إظهار المؤقت</button>
                 </div>
 
                 <!-- ===================== LIST ===================== -->
@@ -201,7 +215,8 @@
 
                     <div x-show="success" x-cloak class="de-card rounded-2xl p-5 mt-5 text-center border-2 border-green-500/40 pop">
                         <div class="text-3xl mb-1">✅</div>
-                        <div class="font-extrabold mb-3">كل الكلمات صحيحة!</div>
+                        <div class="font-extrabold mb-1">كل الكلمات صحيحة!</div>
+                        <div x-show="lastTime > 0" class="text-sm text-flag-ink/70 mb-3 font-mono ltr" x-text="timeLine"></div>
                         <button @click="next()" class="de-btn de-btn-primary w-full text-sm py-3"><span x-text="isLast ? 'إنهاء' : 'التالي'"></span> <i class="fas fa-arrow-left"></i></button>
                     </div>
                     <div x-show="!success" class="text-center text-xs text-flag-ink/50 mt-5"><i class="fas fa-lock"></i> زر «التالي» يظهر عندما تكون كل الكلمات صحيحة</div>
@@ -246,7 +261,8 @@
 
                     <div x-show="success" x-cloak class="de-card rounded-2xl p-5 mt-5 text-center border-2 border-green-500/40 pop">
                         <div class="text-3xl mb-1">🎯</div>
-                        <div class="font-extrabold mb-3">كتبت الفقرة بدون أي خطأ!</div>
+                        <div class="font-extrabold mb-1">كتبت الفقرة بدون أي خطأ!</div>
+                        <div x-show="lastTime > 0" class="text-sm text-flag-ink/70 mb-3 font-mono ltr" x-text="timeLine"></div>
                         <button @click="next()" class="de-btn de-btn-primary w-full text-sm py-3"><span x-text="isLast ? 'إنهاء' : 'التالي'"></span> <i class="fas fa-arrow-left"></i></button>
                     </div>
                     <div x-show="!success" class="text-center text-xs text-flag-ink/50 mt-5"><i class="fas fa-lock"></i> لا تنتقل للتالي إلا عندما تكتب الفقرة صحيحة تمامًا (الأحرف الكبيرة والنقاط والفواصل مهمة)</div>
@@ -292,6 +308,7 @@ function imadApp() {
         inputs: [], touched: [], showAr: {}, showAll: false, showTr: false,
         para: '', res: null, success: false,
         toast: '', _tt: null, _voice: null,
+        started: false, paused: false, elapsed: 0, _iv: null, timerHidden: false, best: {}, lastTime: 0, newBest: false,
 
         // ---------- getters ----------
         get step() { return this.idx >= 0 ? this.steps[this.idx] : null; },
@@ -312,6 +329,38 @@ function imadApp() {
             return t.slice(s, e);
         },
 
+        // ---------- timer (generous, never blocks) ----------
+        get limit() {
+            const s = this.step; if (!s) return 0;
+            if (s.type === 'list') return s.words.length * 20;
+            const n = s.text.split(/\s+/).length;
+            return Math.max(180, Math.ceil(n * 5 / 30) * 30);
+        },
+        get remaining() { return this.limit - this.elapsed; },
+        get over() { return this.started && !this.success && this.remaining < 0; },
+        get clock() { return this.remaining < 0 ? '+' + this.fmt(-this.remaining) : this.fmt(this.remaining); },
+        get timerMsg() {
+            if (this.success) return 'أحسنت!';
+            if (!this.started) return 'يبدأ المؤقت عند أول حرف تكتبه';
+            if (this.paused) return 'متوقف مؤقتًا — اكتب لتتابع';
+            if (this.over) return 'لا بأس، خذ وقتك وواصل 💪';
+            return 'وقت مريح — لا تستعجل';
+        },
+        get timeLine() { return '⏱ ' + this.fmt(this.lastTime) + (this.newBest ? '  🏅 أفضل وقت!' : ((this.step && this.best[this.step.id] && this.best[this.step.id] !== this.lastTime) ? '  (الأفضل: ' + this.fmt(this.best[this.step.id]) + ')' : '')); },
+        fmt(sec) { sec = Math.max(0, Math.round(sec)); return Math.floor(sec / 60) + ':' + String(sec % 60).padStart(2, '0'); },
+        startTimer() {
+            if (this.success) return;
+            if (!this.started) { this.started = true; this.elapsed = 0; }
+            this.paused = false;
+        },
+        togglePause() { if (this.started && !this.success) this.paused = !this.paused; },
+        stopTick() { clearInterval(this._iv); this._iv = null; },
+        resetTimer() {
+            this.stopTick(); this.started = false; this.paused = false; this.elapsed = 0; this.lastTime = 0; this.newBest = false;
+            this._iv = setInterval(() => { if (this.started && !this.paused && !this.success) this.elapsed++; }, 1000);
+        },
+        setHidden(v) { this.timerHidden = v; try { localStorage.setItem('imad_timer_hidden', v ? '1' : '0'); } catch (e) {} },
+
         // ---------- helpers ----------
         isDone(i) { return this.done.includes(this.steps[i].id); },
         canOpen(i) { return i <= this.firstUndone; },
@@ -319,6 +368,8 @@ function imadApp() {
         sfx(n) { try { window.epSound && window.epSound.play(n); } catch (e) {} },
         storeKey() { return 'imad_progress_v1_' + (this.user ? this.user.id : 'anon'); },
         loadProgress() { try { const v = JSON.parse(localStorage.getItem(this.storeKey()) || '[]'); this.done = Array.isArray(v) ? v : []; } catch (e) { this.done = []; } },
+        loadBest() { try { const v = JSON.parse(localStorage.getItem('imad_best_v1_' + (this.user ? this.user.id : 'anon')) || '{}'); this.best = (v && typeof v === 'object') ? v : {}; } catch (e) { this.best = {}; } },
+        saveBest() { try { localStorage.setItem('imad_best_v1_' + (this.user ? this.user.id : 'anon'), JSON.stringify(this.best)); } catch (e) {} },
         saveProgress() { try { localStorage.setItem(this.storeKey(), JSON.stringify(this.done)); } catch (e) {} },
 
         // ---------- voice ----------
@@ -369,6 +420,7 @@ function imadApp() {
         touch(i) { if (this.inputs[i] && this.inputs[i] !== this.step.words[i][0]) { this.touched[i] = true; this.touched = this.touched.slice(); } },
         focusNext(i) { const el = document.querySelectorAll('.wi-input')[i + 1]; if (el) el.focus(); },
         onWord(i) {
+            this.startTimer();
             this.touched[i] = false; this.touched = this.touched.slice();
             const w = this.step.words[i][0];
             if (this.inputs[i] === w) { this.sfx('correct'); this.focusNext(i); }
@@ -400,7 +452,7 @@ function imadApp() {
             }
             return out;
         },
-        onPara() { this.res = null; if (!this.success && norm(this.para) === this.target) this.finish(); },
+        onPara() { this.startTimer(); this.res = null; if (!this.success && norm(this.para) === this.target) this.finish(); },
         checkPara() {
             const typed = norm(this.para);
             if (!typed) { this.say('ابدأ بالكتابة أولًا'); return; }
@@ -432,6 +484,9 @@ function imadApp() {
             if (this.success) return;
             this.success = true;
             const id = this.step.id;
+            this.stopTick();
+            this.lastTime = this.started ? this.elapsed : 0; this.newBest = false;
+            if (this.lastTime > 0 && (!this.best[id] || this.lastTime < this.best[id])) { this.newBest = !!this.best[id]; this.best = Object.assign({}, this.best, {[id]: this.lastTime}); this.saveBest(); }
             if (!this.done.includes(id)) { this.done = this.done.concat([id]); this.saveProgress(); }
             this.sfx('win');
             if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
@@ -442,6 +497,7 @@ function imadApp() {
             this.inputs = s.type === 'list' ? s.words.map(() => '') : [];
             this.touched = s.type === 'list' ? s.words.map(() => false) : [];
             this.view = s.type === 'list' ? 'list' : 'para';
+            this.resetTimer();
             window.scrollTo(0, 0);
             this.sfx('tap');
         },
@@ -449,7 +505,7 @@ function imadApp() {
             if (this.isLast) { this.toHub(); return; }
             this.open(this.idx + 1);
         },
-        toHub() { try { speechSynthesis.cancel(); } catch (e) {} this.view = 'hub'; this.idx = -1; window.scrollTo(0, 0); },
+        toHub() { try { speechSynthesis.cancel(); } catch (e) {} this.stopTick(); this.view = 'hub'; this.idx = -1; window.scrollTo(0, 0); },
 
         // ---------- init ----------
         async init() {
@@ -462,7 +518,9 @@ function imadApp() {
                 if (profile.role === 'admin') { window.location.href = 'admin.html'; return; }
                 if (profile.membership_status === 'rejected') { window.location.href = 'dashboard.html'; return; }
                 this.user = profile;
-                this.loadProgress();
+                this.loadProgress(); this.loadBest();
+                try { this.timerHidden = localStorage.getItem('imad_timer_hidden') === '1'; } catch (e) {}
+                document.addEventListener('visibilitychange', () => { if (document.hidden && this.started && !this.success) this.paused = true; });
             } catch (e) { console.error(e); }
             this.authChecked = true;
         }
