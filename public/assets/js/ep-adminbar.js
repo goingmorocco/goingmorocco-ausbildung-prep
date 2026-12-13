@@ -18,6 +18,7 @@
         { k: 'resources', icon: 'fa-chalkboard', label: 'الفصل الدراسي', c: '#042A97' },
         { k: 'notifications', icon: 'fa-bell', label: 'الإشعارات', c: '#ea580c' },
         { k: 'games', icon: 'fa-gamepad', label: 'الألعاب', c: '#7c3aed' },
+        { k: 'yahya', icon: 'fa-trophy', label: 'الفائز الأسبوعي', c: '#f59e0b' },
         { k: 'events', icon: 'fa-calendar-days', label: 'الفعاليات', c: '#0d9488' },
         { k: 'blog', icon: 'fa-book-open-reader', label: 'المدونة', c: '#3B82F6' },
         { k: 'ai', icon: 'fa-robot', label: 'الذكاء الاصطناعي', c: '#16a34a' },

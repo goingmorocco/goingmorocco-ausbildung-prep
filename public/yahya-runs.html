@@ -1,0 +1,566 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>Yahya Runs - EuroPass Academy</title>
+<meta name="description" content="Run, answer English questions and climb the weekly leaderboard. Yahya Runs by EuroPass Academy.">
+<meta name="theme-color" content="#042A97">
+<meta property="og:title" content="Yahya Runs - EuroPass Academy">
+<meta property="og:description" content="How far can you run? Answer English questions, keep your streak and beat the weekly leaderboard.">
+<meta property="og:image" content="images/europass-academy-logo.png">
+<link rel="icon" type="image/x-icon" href="favicon.ico">
+<link rel="apple-touch-icon" href="images/apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&family=Nunito:wght@600;800;900&display=swap" rel="stylesheet">
+<style>
+:root{--blue:#042A97;--navy:#06226E;--red:#DC0212;--ink:#0F172A;--sky:#EAF1FF;--ok:#16A34A;--bad:#DC2626;--gold:#F59E0B}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;padding:0}
+body{font-family:'Nunito','Cairo',system-ui,sans-serif;background:linear-gradient(180deg,#cfe0ff 0%,#eef4ff 55%,#fff 100%);color:var(--ink);min-height:100vh;min-height:100dvh;overflow-x:hidden}
+.wrap{max-width:560px;margin:0 auto;padding:12px 14px calc(18px + env(safe-area-inset-bottom))}
+.top{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px}
+.brand{display:flex;align-items:center;gap:8px;font-weight:900;color:var(--navy);font-size:18px}
+.brand img{width:34px;height:34px;border-radius:50%}
+.pill{background:#fff;border:2px solid #dbe6ff;border-radius:999px;padding:6px 12px;font-weight:800;font-size:13px;color:var(--navy);display:inline-flex;align-items:center;gap:6px;cursor:pointer}
+.pill:active{transform:scale(.97)}
+.card{background:#fff;border-radius:22px;box-shadow:0 8px 28px rgba(4,42,151,.14);border:2px solid #e3ebff;padding:16px}
+h1{margin:0;font-size:34px;line-height:1.05;font-weight:900;color:var(--navy)}
+h1 em{font-style:normal;color:var(--red)}
+.sub{color:#475569;font-weight:700;margin:6px 0 12px}
+label{display:block;font-weight:800;font-size:13px;margin:10px 0 4px;color:var(--navy)}
+input{width:100%;font:inherit;font-weight:700;padding:12px 14px;border-radius:14px;border:2px solid #cfdcff;background:#f8fbff;outline:none}
+input:focus{border-color:var(--blue);background:#fff}
+.btn{display:block;width:100%;border:0;border-radius:16px;padding:14px 16px;font:inherit;font-weight:900;font-size:18px;color:#fff;background:linear-gradient(180deg,#e11d2e,var(--red));box-shadow:0 5px 0 #9b0110;cursor:pointer;margin-top:14px}
+.btn:active{transform:translateY(3px);box-shadow:0 2px 0 #9b0110}
+.btn.blue{background:linear-gradient(180deg,#1d49c9,var(--blue));box-shadow:0 5px 0 #021a63}
+.btn.blue:active{box-shadow:0 2px 0 #021a63}
+.btn.ghost{background:#fff;color:var(--navy);border:2px solid #cfdcff;box-shadow:0 4px 0 #cfdcff}
+.btn[disabled]{opacity:.6}
+.note{font-size:12px;color:#64748b;font-weight:700;margin-top:10px;line-height:1.5}
+.note.ar{direction:rtl;font-family:'Cairo',sans-serif}
+.err{color:var(--bad);font-weight:800;font-size:13px;min-height:18px;margin-top:6px}
+.hidden{display:none!important}
+.hero{display:block;width:100%;height:auto;border-radius:16px;background:linear-gradient(#bcd6ff,#eaf3ff);margin-bottom:10px}
+.hud{display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:6px;font-weight:900}
+.hearts{font-size:22px;letter-spacing:2px;min-width:80px}
+.score{font-size:26px;color:var(--navy);font-variant-numeric:tabular-nums}
+.chip{background:#fff;border:2px solid #dbe6ff;border-radius:12px;padding:4px 9px;font-size:12px;color:var(--navy)}
+.chip.mult{border-color:var(--gold);color:#92400e;background:#fffbeb}
+#cv{display:block;width:100%;height:auto;border-radius:18px;background:#cfe3ff;border:2px solid #cfdcff}
+.timer{height:10px;border-radius:99px;background:#dbe6ff;margin:8px 0;overflow:hidden}
+.timer i{display:block;height:100%;width:100%;background:linear-gradient(90deg,#22c55e,#eab308,#ef4444);transform-origin:left;transition:none}
+.q{padding:14px}
+.prompt{font-size:26px;font-weight:900;text-align:center;color:var(--navy);margin:2px 0 4px;word-break:break-word;line-height:1.25}
+.prompt.long{font-size:20px}
+.hint{text-align:center;font-weight:800;color:#475569;margin:0 0 10px;min-height:18px;font-family:'Cairo','Nunito',sans-serif;direction:auto}
+.opts{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.opts.one{grid-template-columns:1fr}
+.opt{font:inherit;font-weight:800;font-size:16px;padding:13px 10px;border-radius:14px;border:2px solid #cfdcff;background:#f8fbff;color:var(--ink);cursor:pointer;min-height:54px;line-height:1.25;word-break:break-word;font-family:'Cairo','Nunito',sans-serif}
+.opt:active{transform:scale(.98)}
+.opt.ok{background:#dcfce7;border-color:var(--ok);color:#14532d}
+.opt.no{background:#fee2e2;border-color:var(--bad);color:#7f1d1d}
+.opt.gone{visibility:hidden}
+.row{display:flex;gap:8px;justify-content:center;margin-top:10px;flex-wrap:wrap}
+.tool{font:inherit;font-weight:900;font-size:14px;padding:9px 14px;border-radius:12px;border:2px solid #cfdcff;background:#fff;color:var(--navy);cursor:pointer}
+.tool[disabled]{opacity:.45}
+.pop{position:fixed;left:50%;top:22%;transform:translateX(-50%);z-index:20;pointer-events:none;font-weight:900;font-size:30px;color:#fff;text-shadow:0 3px 0 rgba(0,0,0,.25);padding:10px 22px;border-radius:18px;background:var(--ok);animation:pop .9s ease-out forwards}
+.pop.bad{background:var(--bad)}.pop.gold{background:var(--gold)}.pop.blue{background:var(--blue)}
+@keyframes pop{0%{opacity:0;transform:translateX(-50%) scale(.6)}18%{opacity:1;transform:translateX(-50%) scale(1.08)}80%{opacity:1}100%{opacity:0;transform:translateX(-50%) translateY(-30px) scale(1)}}
+.big{font-size:56px;font-weight:900;color:var(--navy);text-align:center;font-variant-numeric:tabular-nums;line-height:1}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:14px 0}
+.stat{background:var(--sky);border-radius:14px;padding:8px 4px;text-align:center}
+.stat b{display:block;font-size:20px;color:var(--navy)}
+.stat span{font-size:11px;font-weight:800;color:#475569}
+.board{width:100%;border-collapse:collapse;margin-top:8px}
+.board td{padding:9px 6px;border-bottom:1px solid #eef2ff;font-weight:800}
+.board tr.me td{background:#fff7d6}
+.board .rk{width:42px;text-align:center;font-size:18px}
+.board .sc{text-align:right;font-variant-numeric:tabular-nums;color:var(--navy);font-weight:900}
+.board .sub2{display:block;font-size:11px;color:#64748b;font-weight:700}
+.tabs{display:flex;gap:8px;margin:6px 0}
+.cd{font-weight:800;font-size:13px;color:#475569}
+@media (max-width:360px){.prompt{font-size:22px}.opt{font-size:15px;padding:11px 6px}h1{font-size:30px}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="top">
+    <div class="brand"><img src="images/europass-academy-logo-180.png" alt="" width="34" height="34"><span>Yahya <span style="color:var(--red)">Runs</span></span></div>
+    <button class="pill" id="btnBoardTop" type="button">🏆 Leaderboard</button>
+  </div>
+
+  <!-- INTRO / REGISTER -->
+  <section id="vIntro" class="card hidden">
+    <canvas class="hero" id="hero" width="480" height="170"></canvas>
+    <h1>How far can <em>you</em> run?</h1>
+    <p class="sub">Answer English questions to jump the hurdles. Questions get harder as you go. Keep your streak to multiply your score!</p>
+    <div id="formBox">
+      <label for="inName">Your name &middot; اسمك</label>
+      <input id="inName" maxlength="40" autocomplete="name" placeholder="e.g. Yahya Benali">
+      <label for="inPhone">WhatsApp number &middot; رقم الواتساب</label>
+      <input id="inPhone" inputmode="tel" autocomplete="tel" dir="ltr" placeholder="06 12 34 56 78">
+      <div class="err" id="regErr"></div>
+      <button class="btn" id="btnRegister" type="button">Let's run! 🏃</button>
+      <p class="note">Your name and number are used for the weekly ranking, and EuroPass Academy may contact you on WhatsApp.</p>
+      <p class="note ar">يُستخدم اسمك ورقمك للترتيب الأسبوعي، وقد تتواصل معك أكاديمية يوروباس عبر واتساب.</p>
+    </div>
+    <div id="welcomeBox" class="hidden">
+      <p class="sub" style="font-size:18px">Welcome back, <b id="whoName"></b> 👋</p>
+      <div class="stats" style="grid-template-columns:1fr 1fr">
+        <div class="stat"><b id="wkBest">0</b><span>Your best this week</span></div>
+        <div class="stat"><b id="wkRank">-</b><span>Your rank</span></div>
+      </div>
+      <button class="btn" id="btnPlay" type="button">Play 🏃</button>
+      <button class="btn ghost" id="btnSwitch" type="button">Not you? Change player</button>
+    </div>
+  </section>
+
+  <!-- GAME -->
+  <section id="vGame" class="hidden">
+    <div class="hud">
+      <div class="hearts" id="hearts" aria-label="lives"></div>
+      <div class="score" id="score">0</div>
+      <div style="display:flex;gap:6px;align-items:center"><span class="chip" id="stageChip">Stage 1</span><span class="chip mult hidden" id="multChip">x1.0</span></div>
+    </div>
+    <canvas id="cv" width="480" height="190"></canvas>
+    <div class="timer"><i id="tbar"></i></div>
+    <div class="card q">
+      <div class="prompt" id="qPrompt"></div>
+      <div class="hint" id="qHint"></div>
+      <div class="opts" id="qOpts"></div>
+      <div class="row">
+        <button class="tool hidden" id="btnListen" type="button">🔊 Listen</button>
+        <button class="tool" id="btn50" type="button">✂️ 50/50</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- GAME OVER -->
+  <section id="vOver" class="card hidden">
+    <p class="sub" style="text-align:center;margin:0">Run finished</p>
+    <div class="big" id="ovScore">0</div>
+    <p class="sub" id="ovMsg" style="text-align:center"></p>
+    <div class="stats">
+      <div class="stat"><b id="ovCorrect">0</b><span>Correct</span></div>
+      <div class="stat"><b id="ovStreak">0</b><span>Best streak</span></div>
+      <div class="stat"><b id="ovRank">-</b><span>Weekly rank</span></div>
+    </div>
+    <button class="btn" id="btnAgain" type="button">Run again 🔁</button>
+    <button class="btn blue" id="btnShare" type="button">Challenge a friend on WhatsApp</button>
+    <button class="btn ghost" id="btnBoard2" type="button">🏆 Leaderboard</button>
+  </section>
+
+  <!-- LEADERBOARD -->
+  <section id="vBoard" class="card hidden">
+    <h1 style="font-size:26px">This week's top runners 🏆</h1>
+    <div class="cd" id="cdown"></div>
+    <table class="board" id="boardTbl"><tbody></tbody></table>
+    <div class="note" id="boardEmpty"></div>
+    <button class="btn" id="btnBoardBack" type="button">Back</button>
+  </section>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="assets/js/supabase-client.js"></script>
+<script>
+(function () {
+  'use strict';
+  var FN = SUPABASE_URL + '/functions/v1/yahya-run';
+  var $ = function (id) { return document.getElementById(id); };
+  var TOKEN_KEY = 'yahya_runs_token_v1', NAME_KEY = 'yahya_runs_name_v1';
+  function lsGet(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
+  function lsSet(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
+  function lsDel(k) { try { localStorage.removeItem(k); } catch (e) {} }
+
+  var token = lsGet(TOKEN_KEY), playerName = lsGet(NAME_KEY) || '';
+  var run = null, question = null, busy = false, deadline = 0, qStart = 0, tickId = 0;
+  var lastView = 'vIntro';
+
+  // ---------------------------------------------------------------- api
+  function call(body) {
+    return fetch(FN, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', apikey: SUPABASE_ANON_KEY, Authorization: 'Bearer ' + SUPABASE_ANON_KEY },
+      body: JSON.stringify(body)
+    }).then(function (r) {
+      return r.json().catch(function () { return { error: 'server_error' }; }).then(function (j) { j.__status = r.status; return j; });
+    }).catch(function () { return { error: 'network', __status: 0 }; });
+  }
+
+  // -------------------------------------------------------------- views
+  var VIEWS = ['vIntro', 'vGame', 'vOver', 'vBoard'];
+  function show(id) {
+    VIEWS.forEach(function (v) { $(v).classList.toggle('hidden', v !== id); });
+    if (id !== 'vBoard') lastView = id;
+    window.scrollTo(0, 0);
+    if (id !== 'vGame') { stopTick(); busy = false; }
+  }
+
+  // ------------------------------------------------------------ sounds
+  var actx = null;
+  function beep(freq, dur, type, vol, delay) {
+    try {
+      actx = actx || new (window.AudioContext || window.webkitAudioContext)();
+      var o = actx.createOscillator(), g = actx.createGain(), t = actx.currentTime + (delay || 0);
+      o.type = type || 'sine'; o.frequency.value = freq;
+      g.gain.setValueAtTime(vol || 0.06, t); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+      o.connect(g); g.connect(actx.destination); o.start(t); o.stop(t + dur);
+    } catch (e) {}
+  }
+  var sfx = {
+    ok: function () { beep(660, .12, 'triangle'); beep(880, .16, 'triangle', .06, .1); },
+    no: function () { beep(180, .28, 'sawtooth', .05); },
+    up: function () { beep(523, .12, 'triangle'); beep(659, .12, 'triangle', .06, .1); beep(784, .22, 'triangle', .06, .2); }
+  };
+  function speak(text) {
+    try {
+      if (!('speechSynthesis' in window)) return;
+      speechSynthesis.cancel();
+      var u = new SpeechSynthesisUtterance(text);
+      u.lang = 'en-US'; u.rate = 0.85;
+      var vs = speechSynthesis.getVoices ? speechSynthesis.getVoices() : [];
+      var v = vs.filter(function (x) { return /^en[-_]US/i.test(x.lang); })[0] || vs.filter(function (x) { return /^en/i.test(x.lang); })[0];
+      if (v) u.voice = v;
+      speechSynthesis.speak(u);
+    } catch (e) {}
+  }
+
+  // ---------------------------------------------------- stickman canvas
+  var logo = new Image(); logo.src = 'images/europass-academy-logo-180.png';
+  var BROWN = '#7a4a2b', SKIN = '#8d5a3b';
+  var cv = $('cv'), cx = cv.getContext('2d');
+  var hero = $('hero'), hx = hero.getContext('2d');
+
+  var scene = { t: 0, speed: 3, stage: 1, state: 'run', hurdleX: 470, jumpT: 0, stumbleT: 0, fx: 0 };
+
+  function sky(c, W, H, stage) {
+    var pal = [['#bcd6ff', '#eaf3ff'], ['#ffe2b8', '#fff3de'], ['#d7c8ff', '#f1ecff'], ['#b5ecd8', '#e9fbf3'], ['#ffc8d2', '#fff0f3'], ['#222a55', '#46509a']][Math.min(5, stage - 1)];
+    var g = c.createLinearGradient(0, 0, 0, H); g.addColorStop(0, pal[0]); g.addColorStop(1, pal[1]);
+    c.fillStyle = g; c.fillRect(0, 0, W, H);
+    return stage === 6;
+  }
+  function drawWorld(c, W, H, t, stage) {
+    var night = sky(c, W, H, stage);
+    // sun / moon
+    c.fillStyle = night ? '#f5f3ce' : 'rgba(255,255,255,.85)';
+    c.beginPath(); c.arc(W - 70, 40, 20, 0, 7); c.fill();
+    // far hills
+    c.fillStyle = night ? '#2f3a78' : 'rgba(120,160,230,.35)';
+    for (var i = -1; i < 4; i++) {
+      var ox = ((i * 220) - (t * 0.25) % 220);
+      c.beginPath(); c.moveTo(ox, H - 40); c.quadraticCurveTo(ox + 110, H - 120, ox + 220, H - 40); c.fill();
+    }
+    // near hills
+    c.fillStyle = night ? '#3a4690' : 'rgba(80,130,210,.35)';
+    for (var j = -1; j < 4; j++) {
+      var ox2 = ((j * 170) - (t * 0.6) % 170);
+      c.beginPath(); c.moveTo(ox2, H - 40); c.quadraticCurveTo(ox2 + 85, H - 90, ox2 + 170, H - 40); c.fill();
+    }
+    // track
+    c.fillStyle = '#c0553b'; c.fillRect(0, H - 40, W, 40);
+    c.fillStyle = '#d96a4d'; c.fillRect(0, H - 40, W, 6);
+    c.strokeStyle = 'rgba(255,255,255,.75)'; c.lineWidth = 3; c.setLineDash([26, 22]);
+    c.lineDashOffset = (t * 1.8) % 48;
+    c.beginPath(); c.moveTo(0, H - 20); c.lineTo(W, H - 20); c.stroke(); c.setLineDash([]);
+  }
+  function limb(c, x1, y1, x2, y2, x3, y3) { c.beginPath(); c.moveTo(x1, y1); c.lineTo(x2, y2); c.lineTo(x3, y3); c.stroke(); }
+
+  function drawRunner(c, x, ground, t, o) {
+    // o: {jump:0..1 height factor, stumble:0..1, idle:bool}
+    var jump = o.jump || 0, st = o.stumble || 0;
+    var ph = t * 0.22, h = 62;
+    var lift = Math.sin(jump * Math.PI) * 52;
+    var y = ground - lift;
+    var bob = o.idle ? 0 : Math.abs(Math.sin(ph)) * 3;
+    var lean = st ? -0.5 * Math.sin(st * Math.PI) - st * 0.9 : 0.12;
+    c.save(); c.translate(x, y - bob); c.scale(o.s || 1.2, o.s || 1.2);
+    if (st) { c.translate(0, st * 18); }
+    c.rotate(lean);
+    c.lineCap = 'round'; c.lineJoin = 'round';
+    var hipY = -h * 0.42, shY = -h * 0.88;
+    // legs
+    c.strokeStyle = SKIN; c.lineWidth = 6;
+    var a1 = jump > 0 ? -0.9 : Math.sin(ph), a2 = jump > 0 ? 0.7 : Math.sin(ph + Math.PI);
+    if (st) { a1 = 0.6; a2 = -0.3; }
+    function leg(a) { var kx = a * 17, ky = hipY + 17, fx = kx - (a > 0 ? 3 : -9), fy = Math.min(0, hipY + 34 - Math.max(0, -a) * 8); limb(c, 0, hipY, kx, ky, fx, fy); }
+    leg(a1); leg(a2);
+    // shorts
+    c.fillStyle = '#042A97'; c.fillRect(-8, hipY - 5, 16, 11);
+    c.fillStyle = '#DC0212'; c.fillRect(-8, hipY - 5, 16, 3);
+    // torso (tank top, white) + logo
+    c.strokeStyle = SKIN; c.lineWidth = 6; c.beginPath(); c.moveTo(0, hipY - 4); c.lineTo(0, shY); c.stroke();
+    c.fillStyle = '#fff'; c.strokeStyle = '#d6dffa'; c.lineWidth = 1;
+    c.beginPath(); c.moveTo(-8, shY - 1); c.lineTo(8, shY - 1); c.lineTo(7, hipY - 5); c.lineTo(-7, hipY - 5); c.closePath(); c.fill(); c.stroke();
+    var ls = 15, lx = 0, ly = (shY + hipY) / 2 - 1;
+    c.save(); c.beginPath(); c.arc(lx, ly, ls / 2, 0, 7); c.closePath(); c.clip();
+    if (logo.complete && logo.naturalWidth) c.drawImage(logo, lx - ls / 2, ly - ls / 2, ls, ls);
+    else { c.fillStyle = '#042A97'; c.fillRect(lx - ls / 2, ly - ls / 2, ls, ls); c.fillStyle = '#fff'; c.font = 'bold 7px sans-serif'; c.textAlign = 'center'; c.fillText('EA', lx, ly + 3); }
+    c.restore();
+    c.strokeStyle = '#042A97'; c.lineWidth = 1; c.beginPath(); c.arc(lx, ly, ls / 2, 0, 7); c.stroke();
+    // arms
+    c.strokeStyle = SKIN; c.lineWidth = 5;
+    var b1 = jump > 0 ? -1.2 : -Math.sin(ph), b2 = jump > 0 ? 1.0 : Math.sin(ph);
+    if (st) { b1 = 1.2; b2 = 0.9; }
+    function arm(a) { var ex = a * 11, ey = shY + 12, hx2 = ex + (a > 0 ? 9 : 2), hy2 = ey - 4 - Math.abs(a) * 4; limb(c, 0, shY + 2, ex, ey, hx2, hy2); }
+    arm(b1); arm(b2);
+    // head
+    c.fillStyle = SKIN; c.strokeStyle = '#5b3520'; c.lineWidth = 1.5;
+    c.beginPath(); c.arc(1, shY - 12, 10, 0, 7); c.fill(); c.stroke();
+    // headband
+    c.fillStyle = '#DC0212'; c.fillRect(-9, shY - 17, 20, 4);
+    c.fillRect(-13, shY - 16, 5, 2); // tail
+    // face
+    c.fillStyle = '#2b1608'; c.beginPath(); c.arc(5, shY - 12, 1.4, 0, 7); c.fill();
+    c.strokeStyle = '#2b1608'; c.lineWidth = 1.2; c.beginPath();
+    if (st) { c.arc(6, shY - 6, 2.5, Math.PI, 0); } else { c.arc(5, shY - 8, 2.5, 0.1, Math.PI - 0.1); }
+    c.stroke();
+    c.restore();
+    // shoes shadow
+    c.fillStyle = 'rgba(0,0,0,.15)'; c.beginPath(); c.ellipse(x, ground + 2, 18 - lift * 0.1, 4, 0, 0, 7); c.fill();
+  }
+  function drawHurdle(c, x, g) {
+    c.strokeStyle = '#fff'; c.lineWidth = 4; c.lineCap = 'round';
+    c.beginPath(); c.moveTo(x - 14, g); c.lineTo(x - 14, g - 28); c.moveTo(x + 14, g); c.lineTo(x + 14, g - 28); c.stroke();
+    c.fillStyle = '#DC0212'; c.fillRect(x - 18, g - 34, 36, 9);
+    c.fillStyle = '#fff'; c.fillRect(x - 10, g - 34, 8, 9); c.fillRect(x + 6, g - 34, 8, 9);
+  }
+
+  var rafId = 0, lastTs = 0;
+  function loop(ts) {
+    rafId = requestAnimationFrame(loop);
+    var dt = Math.min(50, ts - (lastTs || ts)); lastTs = ts;
+    // hero
+    if (!$('vIntro').classList.contains('hidden')) {
+      hero.__t = (hero.__t || 0) + dt * 0.06;
+      drawWorld(hx, 480, 170, hero.__t, 1);
+      drawRunner(hx, 140, 130, hero.__t, { s: 1.45 });
+    }
+    if ($('vGame').classList.contains('hidden')) return;
+    var W = 480, H = 190, ground = H - 38;
+    var s = scene;
+    var k = dt / 16.7;
+    s.t += s.speed * k * (s.state === 'stumble' ? 0.15 : 1);
+    var frac = (s.state === 'run' && question) ? Math.min(1, (Date.now() - qStart) / question.limit_ms) : (s.state === 'run' ? 0 : 1);
+    var px = 110;
+    if (s.state === 'run') s.hurdleX = px + 40 + (W - px - 70) * (1 - frac);
+    var jump = 0, stumble = 0;
+    if (s.state === 'jump') {
+      s.jumpT += dt / 650; jump = Math.min(1, s.jumpT);
+      s.hurdleX -= 5 * k; // slides back as he clears it
+      if (s.jumpT >= 1) { s.state = 'run'; s.hurdleX = W + 60; }
+    } else if (s.state === 'stumble') {
+      s.stumbleT += dt / 800; stumble = Math.min(1, s.stumbleT);
+      if (s.stumbleT >= 1) { s.state = 'run'; s.hurdleX = W + 60; }
+    }
+    drawWorld(cx, W, H, s.t, s.stage);
+    if (s.hurdleX < W + 20) drawHurdle(cx, s.hurdleX, ground);
+    drawRunner(cx, px, ground, s.t, { jump: jump, stumble: stumble });
+    // timer bar (display only: the server keeps the real clock)
+    if (s.state === 'run' && question) {
+      $('tbar').style.transform = 'scaleX(' + (1 - frac).toFixed(3) + ')';
+    }
+  }
+  function stopTick() { if (tickId) { clearInterval(tickId); tickId = 0; } }
+  rafId = requestAnimationFrame(loop);
+
+  // ------------------------------------------------------ game plumbing
+  function hearts(n) { var s = ''; for (var i = 0; i < Math.max(n, 3); i++) s += i < n ? '❤️' : '🖤'; $('hearts').textContent = s; }
+  function pop(txt, cls) {
+    var d = document.createElement('div'); d.className = 'pop ' + (cls || ''); d.textContent = txt;
+    document.body.appendChild(d); setTimeout(function () { d.remove(); }, 950);
+  }
+  function setStage(st) { scene.stage = st; scene.speed = 2.6 + st * 0.7; $('stageChip').textContent = 'Stage ' + st; }
+  function setMult(streak) {
+    var m = 1 + 0.1 * Math.min(streak, 10);
+    var el = $('multChip'); el.classList.toggle('hidden', streak < 1); el.textContent = 'x' + m.toFixed(1) + ' 🔥';
+  }
+
+  function renderQuestion(q) {
+    question = q; qStart = Date.now(); busy = false;
+    var p = $('qPrompt'); p.textContent = q.prompt; p.classList.toggle('long', q.prompt.length > 28);
+    $('qHint').textContent = q.hint || '';
+    var box = $('qOpts'); box.innerHTML = '';
+    var longOpts = q.opts.some(function (o) { return o.length > 26; });
+    box.classList.toggle('one', longOpts);
+    q.opts.forEach(function (o, i) {
+      var b = document.createElement('button'); b.type = 'button'; b.className = 'opt'; b.textContent = o; b.dataset.i = i;
+      b.addEventListener('click', function () { answer(i); });
+      box.appendChild(b);
+    });
+    var lis = $('btnListen'); lis.classList.toggle('hidden', !q.speak);
+    if (q.speak) { setTimeout(function () { speak(q.speak); }, 150); }
+    $('btn50').disabled = !run.fifty_available;
+    scene.state = 'run'; scene.hurdleX = 470;
+    $('tbar').style.transform = 'scaleX(1)';
+    stopTick();
+    tickId = setInterval(function () {
+      if (!question || busy) return;
+      if (Date.now() - qStart >= question.limit_ms) answer(-1);
+    }, 120);
+  }
+
+  function netFail(res) {
+    if (res.error === 'bad_token') { lsDel(TOKEN_KEY); token = null; show('vIntro'); showRegister('Please sign in again.'); return true; }
+    return false;
+  }
+
+  function startRun() {
+    if (busy) return; busy = true; $('btnPlay').disabled = true;
+    call({ action: 'start', token: token }).then(function (r) {
+      $('btnPlay').disabled = false; busy = false;
+      if (r.error) { if (netFail(r)) return; alert('Could not start. Check your connection and try again.'); return; }
+      run = r.run; hearts(run.lives); $('score').textContent = '0'; setMult(0); setStage(run.stage);
+      show('vGame'); renderQuestion(r.question);
+    });
+  }
+
+  function answer(i) {
+    if (busy || !question) return; busy = true; stopTick();
+    var q = question;
+    var btns = $('qOpts').children; for (var b = 0; b < btns.length; b++) btns[b].disabled = true;
+    $('btn50').disabled = true;
+    try { speechSynthesis.cancel(); } catch (e) {}
+    call({ action: 'answer', token: token, run_id: run.id, seq: q.seq, choice: i }).then(function (r) {
+      if (r.error) {
+        if (netFail(r)) return;
+        if (r.error === 'busy') { busy = false; question = q; setTimeout(function () { answer(i); }, 400); return; }
+        if (r.error === 'run_over' || r.error === 'stale_question') { show('vIntro'); showWelcome(); return; }
+        busy = false; alert('Connection problem. Try again.'); show('vIntro'); showWelcome(); return;
+      }
+      // mark answers
+      if (i >= 0 && btns[i]) btns[i].classList.add(r.correct ? 'ok' : 'no');
+      if (!r.correct && btns[r.correct_index]) btns[r.correct_index].classList.add('ok');
+      run.score = r.score; run.lives = r.lives; run.streak = r.streak;
+      $('score').textContent = r.score; hearts(r.lives); setMult(r.streak);
+      if (r.correct) {
+        sfx.ok(); scene.state = 'jump'; scene.jumpT = 0; pop('+' + r.points, 'ok');
+      } else {
+        sfx.no(); scene.state = 'stumble'; scene.stumbleT = 0; scene.hurdleX = 110 + 20;
+        pop(r.timed_out ? 'Time! 💔' : 'Oops 💔', 'bad');
+      }
+      if (r.stage_up) { setTimeout(function () { sfx.up(); pop('Stage ' + r.stage + '! ' + (r.bonus_life ? '+1 ❤️' : ''), 'blue'); }, 500); }
+      setStage(r.stage);
+      var wait = 1000; // must match the server's 1s head start (yahya-run answer())
+      if (r.finished) { setTimeout(function () { finish(r.summary); }, 1300); return; }
+      setTimeout(function () { renderQuestion(r.question); }, wait);
+    });
+  }
+
+  function useFifty() {
+    if (busy || !question || !run.fifty_available) return; busy = true; $('btn50').disabled = true;
+    call({ action: 'fifty', token: token, run_id: run.id, seq: question.seq }).then(function (r) {
+      busy = false;
+      if (r.error) return;
+      run.fifty_available = false;
+      var btns = $('qOpts').children;
+      (r.remove || []).forEach(function (i) { if (btns[i]) { btns[i].classList.add('gone'); btns[i].disabled = true; } });
+    });
+  }
+
+  function finish(sm) {
+    sm = sm || {};
+    $('ovScore').textContent = sm.score != null ? sm.score : run.score;
+    $('ovCorrect').textContent = sm.correct != null ? sm.correct : '-';
+    $('ovStreak').textContent = sm.best_streak != null ? sm.best_streak : '-';
+    $('ovRank').textContent = sm.week_rank ? '#' + sm.week_rank : '-';
+    $('ovMsg').textContent = sm.new_best ? '🔥 New personal best this week!' : 'Your best this week: ' + (sm.week_best || 0);
+    shareScore = sm.score != null ? sm.score : run.score;
+    show('vOver');
+  }
+  var shareScore = 0;
+
+  // ----------------------------------------------------- intro / account
+  function showRegister(msg) {
+    $('formBox').classList.remove('hidden'); $('welcomeBox').classList.add('hidden');
+    $('regErr').textContent = msg || '';
+    $('inName').value = playerName || '';
+  }
+  function showWelcome() {
+    show('vIntro');
+    if (!token) { showRegister(); return; }
+    $('formBox').classList.add('hidden'); $('welcomeBox').classList.remove('hidden');
+    $('whoName').textContent = playerName;
+    call({ action: 'me', token: token }).then(function (r) {
+      if (r.error) { if (r.error === 'bad_token') { lsDel(TOKEN_KEY); token = null; showRegister('Please sign in again.'); } return; }
+      playerName = r.player.name; lsSet(NAME_KEY, playerName); $('whoName').textContent = playerName;
+      $('wkBest').textContent = r.best || 0; $('wkRank').textContent = r.rank ? '#' + r.rank : '-';
+    });
+  }
+  function register() {
+    var name = $('inName').value.trim(), phone = $('inPhone').value.trim();
+    if (name.length < 2) { $('regErr').textContent = 'Please enter your name.'; return; }
+    if (phone.replace(/\D/g, '').length < 9) { $('regErr').textContent = 'Please enter a valid WhatsApp number.'; return; }
+    $('regErr').textContent = ''; $('btnRegister').disabled = true;
+    call({ action: 'register', name: name, phone: phone }).then(function (r) {
+      $('btnRegister').disabled = false;
+      if (r.error) {
+        $('regErr').textContent = r.error === 'bad_phone' ? 'That number does not look right.' : r.error === 'bad_name' ? 'Please enter your name.' : 'Connection problem. Try again.';
+        return;
+      }
+      token = r.token; playerName = r.player.name; lsSet(TOKEN_KEY, token); lsSet(NAME_KEY, playerName);
+      startRun();
+    });
+  }
+
+  // --------------------------------------------------------- leaderboard
+  function nextMonday() {
+    var p = {};
+    new Intl.DateTimeFormat('en-GB', { timeZone: 'UTC', weekday: 'short', hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23' })
+      .formatToParts(new Date()).forEach(function (x) { p[x.type] = x.value; });
+    var dow = { Mon: 1, Tue: 2, Wed: 3, Thu: 4, Fri: 5, Sat: 6, Sun: 0 }[p.weekday];
+    var sinceMid = (+p.hour) * 3600 + (+p.minute) * 60 + (+p.second);
+    var days = (8 - dow) % 7 || 7;
+    return days * 86400 - sinceMid; // seconds
+  }
+  var cdId = 0;
+  function tickCd() {
+    var s = nextMonday(), d = Math.floor(s / 86400), h = Math.floor(s % 86400 / 3600), m = Math.floor(s % 3600 / 60);
+    $('cdown').textContent = 'New week starts in ' + d + 'd ' + h + 'h ' + m + 'm';
+  }
+  function esc(t) { var d = document.createElement('div'); d.textContent = t; return d.innerHTML; }
+  function openBoard() {
+    show('vBoard'); tickCd(); clearInterval(cdId); cdId = setInterval(tickCd, 30000);
+    var tb = $('boardTbl').tBodies[0]; tb.innerHTML = '<tr><td style="text-align:center;color:#64748b">Loading…</td></tr>'; $('boardEmpty').textContent = '';
+    call({ action: 'board', token: token || undefined }).then(function (r) {
+      if (r.error) { tb.innerHTML = ''; $('boardEmpty').textContent = 'Could not load the leaderboard.'; return; }
+      tb.innerHTML = '';
+      if (!r.rows.length) { $('boardEmpty').textContent = 'No runs yet this week. Be the first!'; return; }
+      var medal = ['🥇', '🥈', '🥉'];
+      r.rows.forEach(function (x) {
+        var tr = document.createElement('tr'); if (x.me) tr.className = 'me';
+        tr.innerHTML = '<td class="rk">' + (medal[x.rank - 1] || x.rank) + '</td><td>' + esc(x.name) + (x.me ? ' (you)' : '') +
+          '<span class="sub2">Stage ' + x.stage + ' · ' + x.correct + ' correct · streak ' + x.best_streak + '</span></td><td class="sc">' + x.score + '</td>';
+        tb.appendChild(tr);
+      });
+      if (r.me && !r.rows.some(function (x) { return x.me; })) {
+        var tr2 = document.createElement('tr'); tr2.className = 'me';
+        tr2.innerHTML = '<td class="rk">' + r.me.rank + '</td><td>' + esc(r.me.name) + ' (you)</td><td class="sc">' + r.me.score + '</td>'; tb.appendChild(tr2);
+      }
+    });
+  }
+  function closeBoard() { clearInterval(cdId); if (lastView === 'vGame' || lastView === 'vOver') show('vOver'); else showWelcome(); }
+
+  // --------------------------------------------------------------- wiring
+  $('btnRegister').addEventListener('click', register);
+  $('inPhone').addEventListener('keydown', function (e) { if (e.key === 'Enter') register(); });
+  $('btnPlay').addEventListener('click', startRun);
+  $('btnAgain').addEventListener('click', startRun);
+  $('btnSwitch').addEventListener('click', function () { lsDel(TOKEN_KEY); token = null; showRegister(); $('inPhone').value = ''; });
+  $('btnListen').addEventListener('click', function () { if (question && question.speak) speak(question.speak); });
+  $('btn50').addEventListener('click', useFifty);
+  $('btnBoardTop').addEventListener('click', function () { if (!$('vGame').classList.contains('hidden')) { return; } openBoard(); });
+  $('btnBoard2').addEventListener('click', openBoard);
+  $('btnBoardBack').addEventListener('click', closeBoard);
+  $('btnShare').addEventListener('click', function () {
+    var url = location.origin + location.pathname.replace(/[^\/]*$/, '') + 'yahya-runs.html';
+    var text = 'I scored ' + shareScore + ' in Yahya Runs 🏃💨 Can you beat me?\n' + url;
+    window.open('https://wa.me/?text=' + encodeURIComponent(text), '_blank', 'noopener');
+  });
+  document.addEventListener('visibilitychange', function () { if (document.hidden) { try { speechSynthesis.cancel(); } catch (e) {} } });
+
+  showWelcome();
+})();
+</script>
+</body>
+</html>
