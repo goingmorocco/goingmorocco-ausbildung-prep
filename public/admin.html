@@ -248,6 +248,11 @@
                             :class="activeTab === 'games' ? 'bg-flag-black text-white' : 'bg-white text-flag-ink/60 border border-black/10 hover:border-flag-red/40'">
                         <i class="fas fa-gamepad me-1"></i> الألعاب
                     </button>
+                    <button @click="activeTab = 'yahya'; yLoad()"
+                            class="px-5 py-2.5 rounded-full text-sm font-medium whitespace-nowrap transition-colors"
+                            :class="activeTab === 'yahya' ? 'bg-flag-black text-white' : 'bg-white text-flag-ink/60 border border-black/10 hover:border-flag-red/40'">
+                        <i class="fas fa-trophy me-1"></i> الفائز الأسبوعي
+                    </button>
                     <button @click="activeTab = 'support'; loadThreads()"
                             class="px-5 py-2.5 rounded-full text-sm font-medium whitespace-nowrap transition-colors relative"
                             :class="activeTab === 'support' ? 'bg-flag-black text-white' : 'bg-white text-flag-ink/60 border border-black/10 hover:border-flag-red/40'">
@@ -1370,6 +1375,44 @@
             </div>
 
             <!-- ===== Support tab ===== -->
+            <!-- ===== Yahya Runs: weekly winner ===== -->
+            <div x-show="activeTab === 'yahya'" x-cloak class="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 pb-8">
+                <div class="de-card rounded-2xl p-5">
+                    <div class="flex items-center justify-between gap-3 flex-wrap mb-1">
+                        <h3 class="font-semibold text-lg"><i class="fas fa-trophy text-amber-500 me-1"></i> Yahya Runs — الفائز الأسبوعي</h3>
+                        <a href="yahya-runs.html" target="_blank" rel="noopener" class="text-xs text-flag-blue underline">فتح اللعبة</a>
+                    </div>
+                    <p class="text-xs text-flag-ink/50 mb-4">يُحتسب أفضل جولة واحدة لكل لاعب. عند التعادل يفوز من وصل إلى النتيجة أولاً. يبدأ الأسبوع يوم الاثنين 00:00 بتوقيت المغرب. هذه الصفحة للمشرفين فقط.</p>
+                    <div class="flex items-center justify-between gap-2 mb-3">
+                        <button @click="yShift(-7)" class="px-3 py-2 rounded-lg border border-black/10 bg-white text-sm" :disabled="y.loading">→ الأسبوع السابق</button>
+                        <div class="text-center">
+                            <div class="font-semibold text-sm" dir="ltr" x-text="y.week ? ('Week of ' + y.week) : '...'"></div>
+                            <div class="text-xs text-flag-ink/50" x-text="y.total + ' لاعب'"></div>
+                        </div>
+                        <button @click="yShift(7)" class="px-3 py-2 rounded-lg border border-black/10 bg-white text-sm" :disabled="y.loading || y.isCurrent">الأسبوع التالي ←</button>
+                    </div>
+                    <div x-show="y.err" class="text-sm text-red-700 mb-3" x-text="y.err"></div>
+                    <p x-show="y.loading" class="text-sm text-flag-ink/50 py-6 text-center">جارٍ التحميل…</p>
+                    <p x-show="!y.loading && !y.err && y.rows.length===0" class="text-sm text-flag-ink/50 py-6 text-center">لا توجد جولات في هذا الأسبوع بعد.</p>
+                    <div class="space-y-2">
+                        <template x-for="r in y.rows" :key="r.rank + r.phone">
+                            <div class="flex items-center gap-3 p-3 rounded-xl border" :class="r.rank===1 ? 'bg-amber-50 border-amber-300' : 'bg-white border-black/10'">
+                                <div class="w-9 text-center text-lg font-bold" x-text="r.rank===1 ? '🥇' : r.rank===2 ? '🥈' : r.rank===3 ? '🥉' : r.rank"></div>
+                                <div class="min-w-0 flex-1">
+                                    <div class="font-semibold truncate" x-text="r.name"></div>
+                                    <div class="text-xs text-flag-ink/60" dir="ltr" x-text="r.phone"></div>
+                                    <div class="text-[11px] text-flag-ink/50" x-text="'المرحلة ' + r.stage + ' · ' + r.correct + ' صحيحة · أفضل تتابع ' + r.best_streak + ' · ' + r.runs + ' جولات'"></div>
+                                </div>
+                                <div class="text-end">
+                                    <div class="font-mono font-bold text-lg" x-text="r.score"></div>
+                                    <a :href="'https://wa.me/' + String(r.phone).replace(/\D/g,'')" target="_blank" rel="noopener" class="text-xs text-green-700 underline">واتساب</a>
+                                </div>
+                            </div>
+                        </template>
+                    </div>
+                </div>
+            </div>
+
             <div x-show="activeTab === 'support'" x-cloak class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pb-8">
                 <div class="de-card rounded-2xl overflow-hidden grid md:grid-cols-5" style="height: min(640px, calc(100vh - 190px));">
                     <div class="md:col-span-2 border-e border-black/10 flex flex-col min-h-0" :class="activeThread ? 'max-md:hidden' : ''">
@@ -1620,6 +1663,30 @@
                 g: { sub: 'embeds', err: '', embeds: [], words: [], sentences: [], counts: [], wFilter: '',
                      embed: { title: '', url: '', description: '', track: '' },
                      wTrack: 'de', wLevel: 'A1', wText: '', sTrack: 'de', sLevel: 'A1', sText: '' },
+                y: { week: null, rows: [], total: 0, loading: false, err: '', isCurrent: true },
+                async yLoad(week) {
+                    this.y.loading = true; this.y.err = '';
+                    const { data, error } = await sb.rpc('yahya_admin_top', { p_week: week || null, p_limit: 10 });
+                    this.y.loading = false;
+                    if (error) { this.y.err = /does not exist|schema cache/i.test(String(error.message)) ? 'جداول Yahya Runs غير مثبّتة بعد.' : 'تعذّر التحميل: ' + (error.message || ''); this.y.rows = []; return; }
+                    const rows = data || [];
+                    this.y.rows = rows;
+                    if (rows.length) { this.y.week = String(rows[0].week_start); this.y.total = Number(rows[0].players_total) || 0; }
+                    else if (week) { this.y.week = week; this.y.total = 0; }
+                    else { this.y.week = this.yMonday(new Date()); this.y.total = 0; }
+                    this.y.isCurrent = this.y.week >= this.yMonday(new Date());
+                },
+                yMonday(d) {
+                    const p = {}; new Intl.DateTimeFormat('en-CA', { timeZone: 'UTC', year: 'numeric', month: '2-digit', day: '2-digit', weekday: 'short' }).formatToParts(d).forEach(x => p[x.type] = x.value);
+                    const dow = { Mon: 0, Tue: 1, Wed: 2, Thu: 3, Fri: 4, Sat: 5, Sun: 6 }[p.weekday];
+                    const t = new Date(Date.UTC(+p.year, +p.month - 1, +p.day - dow));
+                    return t.toISOString().slice(0, 10);
+                },
+                yShift(days) {
+                    const base = this.y.week || this.yMonday(new Date());
+                    const t = new Date(base + 'T00:00:00Z'); t.setUTCDate(t.getUTCDate() + days);
+                    this.yLoad(t.toISOString().slice(0, 10));
+                },
                 gErr(e) { const m = String((e && e.message) || e || ''); return /does not exist|schema cache/i.test(m) ? 'جداول الألعاب غير مثبّتة بعد — شغّل ملفي migration الخاصين بالألعاب في Supabase.' : m; },
                 async gLoad() {
                     this.g.err = '';

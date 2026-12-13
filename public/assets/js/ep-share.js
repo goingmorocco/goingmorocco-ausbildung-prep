@@ -29,8 +29,10 @@
         if (kind === 'game') return 'games.html' + qs({ game: p.game, track: p.track, level: p.level });
         return 'dashboard.html';
     }
-    function url(kind, p) { return base() + 'index.html' + qs({ next: path(kind, p) }); }
+    // Yahya Runs is open play (no login), so its link goes straight to the game.
+    function url(kind, p) { if (kind === 'yahya') return base() + 'yahya-runs.html'; return base() + 'index.html' + qs({ next: path(kind, p) }); }
     function message(title, link) {
+        if (/yahya-runs\.html/.test(link || '')) return '🏃 *Yahya Runs* — EuroPass Academy\nتحدَّ نفسك في اللغة الإنجليزية! أجب عن الأسئلة، اجمع النقاط وتنافس في الترتيب الأسبوعي:\n\n' + link + '\n\nالعب الآن وشاركه مع أصدقائك! 💪';
         return '📚 *EuroPass Academy*\nمرحبًا! هذا رابط ' + (title ? '«' + title + '»' : 'التمرين') + ' ليعمل عليه الطلاب:\n\n' + link +
             '\n\nافتح الرابط وسجّل الدخول (أو أنشئ حسابك) وسيفتح لك مباشرة. بالتوفيق! 💪';
     }

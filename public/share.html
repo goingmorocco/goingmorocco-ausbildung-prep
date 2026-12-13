@@ -135,7 +135,7 @@
 <script>
     const KINDS = [
         { id:'test', name:'📝 اختبار' }, { id:'exercise', name:'✏️ تمرين' },
-        { id:'game', name:'🎮 لعبة' }, { id:'spelling', name:'🔤 مختبر الإملاء' }
+        { id:'game', name:'🎮 لعبة' }, { id:'spelling', name:'🔤 مختبر الإملاء' }, { id:'yahya', name:'🏃 Yahya Runs' }
     ];
     const GAMES = [
         { id:'article_rush', name:'سباق الأدوات' }, { id:'word_match', name:'مطابقة الكلمات' }, { id:'speed_quiz', name:'اختبار السرعة' },
@@ -173,12 +173,14 @@
         },
         setKind(k) { this.kind = k; this.pick = ''; this.game = k === 'game' ? GAMES[0].id : k === 'spelling' ? SPELL[0].id : ''; },
         get ready() {
+            if (this.kind === 'yahya') return true;
             if (this.kind === 'test' || this.kind === 'exercise') return !!this.pick;
             return !!this.game;
         },
         get titleText() {
             if (this.kind === 'test') { const t = this.tests.find(x => x.id === this.pick); return t ? t.title : ''; }
             if (this.kind === 'exercise') { const t = this.exercises.find(x => x.id === this.pick); return t ? t.title : ''; }
+            if (this.kind === 'yahya') return 'Yahya Runs';
             const l = this.kind === 'game' ? GAMES : SPELL; const g = l.find(x => x.id === this.game);
             return g ? g.name + ' — ' + this.level : '';
         },
