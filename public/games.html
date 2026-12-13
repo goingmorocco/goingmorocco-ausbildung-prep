@@ -187,6 +187,20 @@
                             <button type="button" class="absolute top-2 left-2 h-8 w-8 rounded-full bg-white/90 border border-black/10 text-flag-ink/60 hover:text-flag-blue text-sm" title="مشاركة رابط اللعبة" aria-label="مشاركة رابط اللعبة" @click.stop="epShare.open('game', { game: g.id, track: track, level: lvl }, g.name)"><i class="fas fa-share-nodes"></i></button>
                             </div>
                         </template>
+                        <!-- Yahya Runs: open-play endless runner (its own page and weekly leaderboard) -->
+                        <a href="yahya-runs.html" class="de-card w-full rounded-2xl p-5 text-start flex flex-col gap-2 hover:shadow-lg transition-shadow">
+                            <div class="flex items-center gap-3">
+                                <span class="h-12 w-12 rounded-xl flex items-center justify-center text-xl text-white" style="background:#f59e0b"><i class="fas fa-person-running"></i></span>
+                                <div class="flex-1">
+                                    <div class="font-bold">Yahya Runs <span class="text-[10px] align-middle bg-flag-red text-white rounded-full px-2 py-0.5 font-semibold">جديد</span></div>
+                                    <div class="text-xs text-flag-ink/50">اركض، أجب عن أسئلة الإنجليزية، واجمع النقاط وتنافس في الترتيب الأسبوعي</div>
+                                </div>
+                            </div>
+                            <div class="flex items-center justify-between text-xs text-flag-ink/50 pt-1">
+                                <span><i class="fas fa-trophy"></i> ترتيب أسبوعي</span>
+                                <span class="text-flag-red font-bold">العب <i class="fas fa-arrow-left"></i></span>
+                            </div>
+                        </a>
                     </div>
 
                     <!-- leaderboard -->
