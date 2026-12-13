@@ -80,6 +80,7 @@ input:focus{border-color:var(--blue);background:#fff}
 .board .sub2{display:block;font-size:11px;color:#64748b;font-weight:700}
 .tabs{display:flex;gap:8px;margin:6px 0}
 .cd{font-weight:800;font-size:13px;color:#475569}
+#btnMusic[aria-pressed=false]{opacity:.5;text-decoration:line-through}
 @media (max-width:360px){.prompt{font-size:22px}.opt{font-size:15px;padding:11px 6px}h1{font-size:30px}}
 </style>
 </head>
@@ -87,7 +88,7 @@ input:focus{border-color:var(--blue);background:#fff}
 <div class="wrap">
   <div class="top">
     <div class="brand"><img src="images/europass-academy-logo-180.png" alt="" width="34" height="34"><span>Yahya <span style="color:var(--red)">Runs</span></span></div>
-    <button class="pill" id="btnBoardTop" type="button">🏆 Leaderboard</button>
+    <div style="display:flex;gap:6px"><button class="pill" id="btnMusic" type="button" aria-pressed="true" title="Music">🎵</button><button class="pill" id="btnBoardTop" type="button">🏆 Leaderboard</button></div>
   </div>
 
   <!-- INTRO / REGISTER -->
@@ -194,7 +195,7 @@ input:focus{border-color:var(--blue);background:#fff}
     VIEWS.forEach(function (v) { $(v).classList.toggle('hidden', v !== id); });
     if (id !== 'vBoard') lastView = id;
     window.scrollTo(0, 0);
-    if (id !== 'vGame') { stopTick(); busy = false; }
+    if (id !== 'vGame') { stopTick(); busy = false; musicStop(); }
   }
 
   // ------------------------------------------------------------ sounds
@@ -213,6 +214,62 @@ input:focus{border-color:var(--blue);background:#fff}
     no: function () { beep(180, .28, 'sawtooth', .05); },
     up: function () { beep(523, .12, 'triangle'); beep(659, .12, 'triangle', .06, .1); beep(784, .22, 'triangle', .06, .2); }
   };
+
+  // ------------------------------------------------- arcade background music
+  // Tiny synthesized chiptune loop (no audio files). Kept very quiet and ducked
+  // while a word is being read aloud, so it never competes with the listening questions.
+  var MUSIC_KEY = 'yahya_runs_music_v1';
+  var MUSIC_VOL = 0.03, MUSIC_DUCK = 0.008;
+  var music = { on: lsGet(MUSIC_KEY) !== '0', playing: false, master: null, step: 0, next: 0, timer: 0, ducked: false, duckT: 0, bpm: 112 };
+  var ARP = [[69, 72, 76, 72], [65, 69, 72, 69], [67, 72, 76, 72], [67, 71, 74, 71]];   // Am  F  C  G
+  var BASS = [45, 41, 48, 43];
+  function mtof(m) { return 440 * Math.pow(2, (m - 69) / 12); }
+  function audioUnlock() {
+    try {
+      actx = actx || new (window.AudioContext || window.webkitAudioContext)();
+      if (actx.state === 'suspended') actx.resume();
+    } catch (e) {}
+  }
+  function musicNote(freq, t, dur, type, vol) {
+    var o = actx.createOscillator(), g = actx.createGain();
+    o.type = type; o.frequency.value = freq;
+    g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(vol, t + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    o.connect(g); g.connect(music.master); o.start(t); o.stop(t + dur + 0.02);
+  }
+  function musicSchedule() {
+    if (!music.playing || !actx) return;
+    var stepDur = 60 / music.bpm / 2;                          // eighth notes
+    while (music.next < actx.currentTime + 0.25) {
+      var i = music.step % 32, bar = Math.floor(i / 8) % 4, k = i % 8, t = music.next;
+      musicNote(mtof(ARP[bar][k % 4]), t, stepDur * 0.8, 'square', 0.35);
+      if (k === 0 || k === 3 || k === 4 || k === 7) musicNote(mtof(BASS[bar] + (k >= 4 ? 12 : 0)), t, stepDur * 1.6, 'triangle', 0.9);
+      if (k === 0 && bar % 2 === 1) musicNote(mtof(ARP[bar][0] + 12), t + stepDur * 4, stepDur * 3, 'square', 0.18);
+      music.step++; music.next += stepDur;
+    }
+  }
+  function musicLevel() { return music.on ? (music.ducked ? MUSIC_DUCK : MUSIC_VOL) : 0; }
+  function musicApply() {
+    if (music.master && actx) music.master.gain.setTargetAtTime(musicLevel(), actx.currentTime, 0.08);
+  }
+  function musicStart() {
+    if (!music.on || music.playing) return;
+    try {
+      audioUnlock(); if (!actx) return;
+      if (!music.master) { music.master = actx.createGain(); music.master.gain.value = 0; music.master.connect(actx.destination); }
+      music.playing = true; music.next = actx.currentTime + 0.1;
+      musicApply(); musicSchedule();
+      music.timer = setInterval(musicSchedule, 100);
+    } catch (e) { music.playing = false; }
+  }
+  function musicStop() {
+    music.playing = false; clearInterval(music.timer); music.timer = 0;
+    try { if (music.master && actx) music.master.gain.setTargetAtTime(0, actx.currentTime, 0.15); } catch (e) {}
+  }
+  function musicDuck(on) {
+    clearTimeout(music.duckT); music.ducked = on; musicApply();
+    if (on) music.duckT = setTimeout(function () { music.ducked = false; musicApply(); }, 4500);   // safety net
+  }
+  function setMusicBtn() { var b = $('btnMusic'); b.setAttribute('aria-pressed', music.on ? 'true' : 'false'); b.textContent = music.on ? '🎵' : '🔇'; }
   function speak(text) {
     try {
       if (!('speechSynthesis' in window)) return;
@@ -222,6 +279,9 @@ input:focus{border-color:var(--blue);background:#fff}
       var vs = speechSynthesis.getVoices ? speechSynthesis.getVoices() : [];
       var v = vs.filter(function (x) { return /^en[-_]US/i.test(x.lang); })[0] || vs.filter(function (x) { return /^en/i.test(x.lang); })[0];
       if (v) u.voice = v;
+      u.onstart = function () { musicDuck(true); };
+      u.onend = u.onerror = function () { musicDuck(false); };
+      musicDuck(true);
       speechSynthesis.speak(u);
     } catch (e) {}
   }
@@ -370,7 +430,7 @@ input:focus{border-color:var(--blue);background:#fff}
     var d = document.createElement('div'); d.className = 'pop ' + (cls || ''); d.textContent = txt;
     document.body.appendChild(d); setTimeout(function () { d.remove(); }, 950);
   }
-  function setStage(st) { scene.stage = st; scene.speed = 2.6 + st * 0.7; $('stageChip').textContent = 'Stage ' + st; }
+  function setStage(st) { music.bpm = 108 + st * 7; scene.stage = st; scene.speed = 2.6 + st * 0.7; $('stageChip').textContent = 'Stage ' + st; }
   function setMult(streak) {
     var m = 1 + 0.1 * Math.min(streak, 10);
     var el = $('multChip'); el.classList.toggle('hidden', streak < 1); el.textContent = 'x' + m.toFixed(1) + ' 🔥';
@@ -411,7 +471,7 @@ input:focus{border-color:var(--blue);background:#fff}
       $('btnPlay').disabled = false; busy = false;
       if (r.error) { if (netFail(r)) return; alert('Could not start. Check your connection and try again.'); return; }
       run = r.run; hearts(run.lives); $('score').textContent = '0'; setMult(0); setStage(run.stage);
-      show('vGame'); renderQuestion(r.question);
+      show('vGame'); musicStart(); renderQuestion(r.question);
     });
   }
 
@@ -542,10 +602,14 @@ input:focus{border-color:var(--blue);background:#fff}
   function closeBoard() { clearInterval(cdId); if (lastView === 'vGame' || lastView === 'vOver') show('vOver'); else showWelcome(); }
 
   // --------------------------------------------------------------- wiring
-  $('btnRegister').addEventListener('click', register);
+  $('btnRegister').addEventListener('click', function () { audioUnlock(); register(); });
   $('inPhone').addEventListener('keydown', function (e) { if (e.key === 'Enter') register(); });
-  $('btnPlay').addEventListener('click', startRun);
-  $('btnAgain').addEventListener('click', startRun);
+  $('btnPlay').addEventListener('click', function () { audioUnlock(); startRun(); });
+  $('btnAgain').addEventListener('click', function () { audioUnlock(); startRun(); });
+  $('btnMusic').addEventListener('click', function () {
+    music.on = !music.on; lsSet(MUSIC_KEY, music.on ? '1' : '0'); setMusicBtn();
+    if (music.on) { if (!$('vGame').classList.contains('hidden')) musicStart(); } else { musicApply(); musicStop(); }
+  });
   $('btnSwitch').addEventListener('click', function () { lsDel(TOKEN_KEY); token = null; showRegister(); $('inPhone').value = ''; });
   $('btnListen').addEventListener('click', function () { if (question && question.speak) speak(question.speak); });
   $('btn50').addEventListener('click', useFifty);
@@ -557,7 +621,11 @@ input:focus{border-color:var(--blue);background:#fff}
     var text = 'I scored ' + shareScore + ' in Yahya Runs 🏃💨 Can you beat me?\n' + url;
     window.open('https://wa.me/?text=' + encodeURIComponent(text), '_blank', 'noopener');
   });
-  document.addEventListener('visibilitychange', function () { if (document.hidden) { try { speechSynthesis.cancel(); } catch (e) {} } });
+  document.addEventListener('visibilitychange', function () {
+    if (document.hidden) { try { speechSynthesis.cancel(); } catch (e) {} musicStop(); }
+    else if (!$('vGame').classList.contains('hidden')) musicStart();
+  });
+  setMusicBtn();
 
   showWelcome();
 })();
